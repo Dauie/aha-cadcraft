@@ -28,6 +28,7 @@ param(
   [switch] $BuildOnly
 )
 $ErrorActionPreference = 'Stop'
+throw 'Aha Studio: legacy packaging disabled; channel-specific integration is not qualified.'
 if ($BuildOnly -and -not $Nightly) { throw '-BuildOnly is only for secret-free nightly compilation' }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
@@ -97,13 +98,17 @@ foreach ($check in @(@('cadcraft.exe', 2), @('cadcraft-cli.exe', 3))) {
   if ($h.Subsystem -ne $check[1]) { throw "$($check[0]) has PE subsystem $($h.Subsystem), expected $($check[1])" }
   Write-Output "ok $($check[0]): $Arch, PE subsystem $($h.Subsystem)"
 }
-if ((Get-Item -LiteralPath (Join-Path $Bin 'cadcraft.exe')).VersionInfo.ProductName -eq 'CADCraft Nightly') {
-  throw 'a nightly executable cannot be packaged as stable'
-}
+. (Join-Path $PSScriptRoot 'studio-identity.ps1')
+$StudioExe = Join-Path $Bin 'cadcraft.exe'
+$StudioInfo = (Get-Item -LiteralPath $StudioExe -ErrorAction Stop).VersionInfo
+Assert-StudioGui $StudioInfo $Version 'stable' (Read-StudioHeader $StudioExe) $Machine
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
 Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item (Join-Path $Bin 'cadcraft.exe'), (Join-Path $Bin 'cadcraft-cli.exe') $Stage
+$StudioExe = Join-Path $Stage 'cadcraft.exe'
+$StudioInfo = (Get-Item -LiteralPath $StudioExe -ErrorAction Stop).VersionInfo
+Assert-StudioGui $StudioInfo $Version 'stable' (Read-StudioHeader $StudioExe) $Machine
 
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'cadcraft.exe') (Join-Path $Stage 'cadcraft-cli.exe')
 

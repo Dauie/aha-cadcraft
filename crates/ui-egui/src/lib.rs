@@ -8,15 +8,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-/// CADCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png")),
-    accent: Some([0x3e, 0xa6, 0xe8]),
-    ..craft_update::suite::CADCRAFT
-};
-
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
 pub mod aliasdlg;
@@ -469,9 +460,6 @@ pub struct CadApp {
     pub wblock: wblock::State,
     /// A file dialog shown with [`Services::start_pick`]: its answer, and what to do with it.
     pending_pick: Option<PendingPick>,
-    /// The startup update check and its prompt (desktop; [`updates_ui`]).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub updates_rt: updates_ui::Runtime,
     /// The Attribute Definition dialog ([`attdefdlg`]).
     pub attdef: attdefdlg::State,
 }
@@ -588,8 +576,6 @@ impl CadApp {
             attedit: attedit::State::default(),
             bedit: bedit::State::default(),
             wblock: wblock::State::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            updates_rt: updates_ui::Runtime::default(),
             pending_pick: None,
             attdef: attdefdlg::State::default(),
         }
@@ -1202,7 +1188,7 @@ impl CadApp {
     pub fn open_size_error(name: &str, len: u64) -> Option<String> {
         (len > Self::MAX_OPEN_BYTES).then(|| {
             format!(
-                "Open: {name} is {:.1} MB, larger than the {} MB CADCraft opens in the browser",
+                "Open: {name} is {:.1} MB, larger than the {} MB Aha Datum opens in the browser",
                 len as f64 / 1048576.0,
                 Self::MAX_OPEN_BYTES >> 20
             )
@@ -1321,8 +1307,6 @@ impl CadApp {
         }
         // Time-based and idempotent by its own deadline; keeps autosave alive while hidden.
         self.autosave_tick(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
-        updates_ui::tick(self, ctx);
         if !self.synthetic.is_empty() || self.synthetic_injected {
             request_paint_while_hidden(ctx);
         }
@@ -1545,8 +1529,6 @@ impl CadApp {
                 ui.ctx().memory_mut(|m| m.request_focus(framework::drawing_id()));
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        updates_ui::show(self, ui.ctx());
         dialogs::show(self, ui.ctx());
         palettes::patterns::prompt_picker(self, ui.ctx());
         closing::prompt(self, ui.ctx());

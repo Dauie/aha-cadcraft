@@ -70,10 +70,10 @@ mod web {
         }
         /// Preferences and validated panel placement survive reloads; egui memory is not kept.
         fn save(&mut self, storage: &mut dyn eframe::Storage) {
-            storage.set_string(cadcraft_ui_egui::options::PROFILE_KEY, self.0.profile_json());
-            storage.set_string(cadcraft_ui_egui::PREFS_KEY, self.0.prefs_json());
+            storage.set_string(concat!(env!("AHA_STUDIO_ID"), "/profile"), self.0.profile_json());
+            storage.set_string(concat!(env!("AHA_STUDIO_ID"), "/preferences"), self.0.prefs_json());
             match crate::panel_layout::save(&self.0.ui) {
-                Ok(layout) => storage.set_string(crate::panel_layout::KEY, layout),
+                Ok(layout) => storage.set_string(concat!(env!("AHA_STUDIO_ID"), "/layout"), layout),
                 Err(error) => log::warn!("panel layout was not saved: {error}"),
             }
         }
@@ -91,6 +91,7 @@ mod web {
             self.0.ui(ui);
             report_open_error(&mut self.0, self.2.as_ref());
             crate::file_providers::publish(&self.0.file_providers);
+            crate::aha_handoff::after_editor(ui);
         }
     }
 
@@ -134,6 +135,10 @@ mod web {
     }
 
     pub fn start() {
+        if !crate::aha_handoff::accepts_page() {
+            crate::aha_handoff::started(false);
+            return;
+        }
         eframe::WebLogger::init(log::LevelFilter::Info).ok();
         cadcraft_engine::cmd::file::set_io(cadcraft_engine::cmd::file::IoHooks {
             read: |b, name| cadcraft_io::read(b, name).map_err(|e| e.to_string()),
@@ -217,13 +222,13 @@ mod web {
                         }
                         app.system_languages =
                             web_sys::window().map(|w| w.navigator().languages().iter().filter_map(|v| v.as_string()).collect()).unwrap_or_default();
-                        if let Some(profile) = cc.storage.and_then(|s| s.get_string(cadcraft_ui_egui::options::PROFILE_KEY)) {
+                        if let Some(profile) = cc.storage.and_then(|s| s.get_string(concat!(env!("AHA_STUDIO_ID"), "/profile"))) {
                             app.load_profile(&profile);
                         }
-                        if let Some(prefs) = cc.storage.and_then(|s| s.get_string(cadcraft_ui_egui::PREFS_KEY)) {
+                        if let Some(prefs) = cc.storage.and_then(|s| s.get_string(concat!(env!("AHA_STUDIO_ID"), "/preferences"))) {
                             app.load_prefs(&prefs);
                         }
-                        if let Some(layout) = cc.storage.and_then(|s| s.get_string(crate::panel_layout::KEY))
+                        if let Some(layout) = cc.storage.and_then(|s| s.get_string(concat!(env!("AHA_STUDIO_ID"), "/layout")))
                             && let Err(error) = crate::panel_layout::restore(&mut app.ui, &layout)
                         {
                             log::warn!("panel layout was not restored: {error}");
@@ -256,14 +261,15 @@ mod web {
                     }),
                 )
                 .await;
+            crate::aha_handoff::started(result.is_ok());
             if let (Err(e), Some(bridge)) = (&result, &bridge) {
                 bridge.post_failed(&format!("{e:?}"));
             }
             if let Some(el) = document.get_element_by_id(LOADING_ID) {
                 match result {
                     Ok(()) => el.remove(),
-                    Err(e) => {
-                        el.set_inner_html(&format!("<p>CADCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>"))
+                    Err(_) => {
+                        el.set_text_content(Some("Aha Datum could not start. Check browser graphics support and reload."))
                     }
                 }
             }
@@ -278,13 +284,13 @@ fn wants_cpu(query: &str) -> bool {
 }
 
 /// The browser tab title: the open drawing's file name, a bullet once it has unsaved changes,
-/// and the app name (`drawing.dwg • — CADCraft`), or just the app name with no drawing. An
+/// and the app name (`drawing.dwg • — Aha Datum`), or just the app name with no drawing. An
 /// embedding page (`?host=parent`) reads it to tell which drawing opened and whether it is dirty.
 #[cfg(any(target_arch = "wasm32", test))]
 fn document_title(name: Option<&str>, dirty: bool) -> String {
     match name.filter(|n| !n.trim().is_empty()) {
-        Some(name) => format!("{name}{} — CADCraft", if dirty { " •" } else { "" }),
-        None => "CADCraft".to_string(),
+        Some(name) => format!("{name}{} — Aha Datum", if dirty { " •" } else { "" }),
+        None => "Aha Datum".to_string(),
     }
 }
 
@@ -349,12 +355,13 @@ mod tests {
     /// bullet; a blank or missing name leaves the app name alone and never shows a bullet.
     #[test]
     fn viewport_title_names_the_document_and_marks_unsaved_changes() {
-        assert_eq!(document_title(Some("drawing.dwg"), false), "drawing.dwg — CADCraft");
-        assert_eq!(document_title(Some("drawing.dwg"), true), "drawing.dwg • — CADCraft");
-        assert_eq!(document_title(Some("Drawing1"), false), "Drawing1 — CADCraft");
-        assert_eq!(document_title(None, false), "CADCraft");
-        assert_eq!(document_title(None, true), "CADCraft");
-        assert_eq!(document_title(Some("   "), true), "CADCraft");
+        assert_eq!(document_title(Some("drawing.dwg"), false), "drawing.dwg — Aha Datum");
+        assert_eq!(document_title(Some("drawing.dwg"), true), "drawing.dwg • — Aha Datum");
+        assert_eq!(document_title(Some("Drawing1"), false), "Drawing1 — Aha Datum");
+        assert_eq!(document_title(None, false), "Aha Datum");
+        assert_eq!(document_title(None, true), "Aha Datum");
+        assert_eq!(document_title(Some("   "), true), "Aha Datum");
+        assert_eq!(document_title(Some("CADCraft.dwg"), true), "CADCraft.dwg • — Aha Datum");
     }
 
     /// Guards the change signal: a title is sent on open, rename, dirty change and close, but
@@ -362,17 +369,17 @@ mod tests {
     #[test]
     fn viewport_title_follows_open_rename_and_dirty_changes_only() {
         let mut sent = None;
-        assert_eq!(title_to_send(&mut sent, Some("drawing.dwg"), false).as_deref(), Some("drawing.dwg — CADCraft"));
+        assert_eq!(title_to_send(&mut sent, Some("drawing.dwg"), false).as_deref(), Some("drawing.dwg — Aha Datum"));
         // The page already has it: send nothing.
         assert_eq!(title_to_send(&mut sent, Some("drawing.dwg"), false), None);
         // Unsaved changes add the bullet.
-        assert_eq!(title_to_send(&mut sent, Some("drawing.dwg"), true).as_deref(), Some("drawing.dwg • — CADCraft"));
+        assert_eq!(title_to_send(&mut sent, Some("drawing.dwg"), true).as_deref(), Some("drawing.dwg • — Aha Datum"));
         // A rename shows the new name.
-        assert_eq!(title_to_send(&mut sent, Some("plan.dwg"), true).as_deref(), Some("plan.dwg • — CADCraft"));
+        assert_eq!(title_to_send(&mut sent, Some("plan.dwg"), true).as_deref(), Some("plan.dwg • — Aha Datum"));
         // Saving clears it again.
-        assert_eq!(title_to_send(&mut sent, Some("plan.dwg"), false).as_deref(), Some("plan.dwg — CADCraft"));
+        assert_eq!(title_to_send(&mut sent, Some("plan.dwg"), false).as_deref(), Some("plan.dwg — Aha Datum"));
         // Closing the last drawing leaves the app name only.
-        assert_eq!(title_to_send(&mut sent, None, false).as_deref(), Some("CADCraft"));
+        assert_eq!(title_to_send(&mut sent, None, false).as_deref(), Some("Aha Datum"));
         assert_eq!(title_to_send(&mut sent, None, false), None);
     }
 
@@ -390,6 +397,9 @@ mod tests {
         assert!(push_title(&mut sent, Some("drawing.dwg"), true, |title| written.push(title.to_owned())));
         // Closing the drawing writes the app name.
         assert!(push_title(&mut sent, None, false, |title| written.push(title.to_owned())));
-        assert_eq!(written, ["drawing.dwg — CADCraft", "drawing.dwg • — CADCraft", "CADCraft"]);
+        assert_eq!(written, ["drawing.dwg — Aha Datum", "drawing.dwg • — Aha Datum", "Aha Datum"]);
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+mod aha_handoff;

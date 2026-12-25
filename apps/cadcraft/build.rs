@@ -50,16 +50,15 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon(build_channel::windows_icon_path(nightly))
-        .set("ProductName", if nightly { "CADCraft Nightly" } else { "CADCraft" })
-        .set("FileDescription", if nightly { "CADCraft Nightly computer-aided design" } else { "CADCraft computer-aided design" })
-        .set("CompanyName", "Learning Machines LLC")
+        .set("ProductName", if nightly { "Aha Datum Nightly" } else { "Aha Datum" })
+        .set("FileDescription", if nightly { "Aha Datum Nightly computer-aided design" } else { "Aha Datum computer-aided design" })
+        .set("CompanyName", "Aha Studio contributors")
         .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the CADCraft contributors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "cadcraft.exe")
-        .set("InternalName", "cadcraft");
-    if nightly {
-        // The Launcher verifies the PE ProductVersion against the exact feed identity, not FileVersion.
-        res.set("ProductVersion", &built_version);
-    }
+        .set("OriginalFilename", if nightly { "aha-datum-nightly.exe" } else { "aha-datum.exe" })
+        .set("InternalName", if nightly { "aha-datum-nightly" } else { "aha-datum" });
+    // Explicit for both channels; the launch protocol still uses the original CLI name.
+    res.set("ProductVersion", &built_version);
+    res.set("Comments", if nightly { "aha-datum-nightly/nightly-v1" } else { "aha-datum/stable" });
     if let Err(e) = res.compile() {
         if std::env::var_os("CADCRAFT_REQUIRE_WINRES").is_some() {
             eprintln!("embedding Windows resources failed: {e}");

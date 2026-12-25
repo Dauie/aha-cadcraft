@@ -95,7 +95,7 @@ impl Agents {
             switch: Some(switch),
             settings_dir,
             settings,
-            default_folder: craft_control::agents::default_folder("CADCraft"),
+            default_folder: None,
             ..Agents::default()
         }
     }
@@ -140,8 +140,7 @@ impl Agents {
 
     /// Whether the launcher's switch lets agents use CADCraft now.
     pub fn allowed(&self) -> bool {
-        // CADCraft had no consent of its own before the switch.
-        self.switch.as_ref().is_some_and(|switch| switch.allows(false))
+        false // No inherited consent, even if a link is supplied by a different caller.
     }
 
     /// The agent settings of Options › AI Agents.

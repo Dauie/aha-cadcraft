@@ -8,15 +8,15 @@ use craft_nightly::AppProfileSpec;
 
 use crate::portable::PORTABLE_MARKER;
 
-pub const APP_ID: &str = "cadcraft";
+pub const APP_ID: &str = "com.ahaos.studio.datum";
 
 /// The app id eframe derives stable's storage folder from (`main.rs` `persistence_path`).
-const STABLE_PACKAGE_ID: &str = "ai.storyteller.cadcraft";
+const STABLE_PACKAGE_ID: &str = "com.ahaos.studio.datum";
 
 /// The app id of the nightly bundle (`packaging/linux/flatpak-bundle.sh`).
-const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.cadcraft.nightly";
+const NIGHTLY_PACKAGE_ID: &str = "com.ahaos.studio.datum.nightly";
 
-const STABLE_DIR_NAMES: &[&str] = &["CADCraft", "cadcraft"];
+const STABLE_DIR_NAMES: &[&str] = &["CADCraft", "cadcraft", "ai.storyteller.cadcraft", "ai.storyteller.cadcraft.nightly"];
 const FORBIDDEN_ENV_VARS: &[&str] = &["CADCRAFT_CONFIG_DIR"];
 const PORTABLE_MARKERS: &[&str] = &[PORTABLE_MARKER];
 const FOLDER_ONLY_ENTRIES: &[&str] = &["autosave", "logs", "support", "single-instance", "plotters", "crash-reports"];
@@ -29,7 +29,7 @@ pub fn spec() -> AppProfileSpec {
 fn spec_with_env(env: impl Fn(&str) -> Option<OsString>) -> AppProfileSpec {
     AppProfileSpec {
         app_id: APP_ID,
-        display_name: "CADCraft",
+        display_name: "Aha Datum",
         stable_dir_names: STABLE_DIR_NAMES,
         stable_package_id: STABLE_PACKAGE_ID,
         nightly_package_id: NIGHTLY_PACKAGE_ID,
@@ -136,7 +136,7 @@ mod tests {
 
         let s = spec_with_env(|key| env.get(key).cloned());
         assert_eq!(s.app_id, APP_ID);
-        assert_eq!(s.display_name, "CADCraft");
+        assert_eq!(s.display_name, "Aha Datum");
         assert_eq!(s.stable_dir_names, STABLE_DIR_NAMES);
         assert_eq!(s.stable_package_id, STABLE_PACKAGE_ID);
         assert_eq!(s.nightly_package_id, NIGHTLY_PACKAGE_ID);

@@ -19,13 +19,13 @@ mod apple_events;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
-mod control_server;
 mod desktop_theme;
 mod env;
 #[cfg(any(target_os = "windows", test))]
 mod graphics;
 mod launch_args;
 mod launch_profile;
+mod studio_profile;
 mod logging;
 #[cfg(target_os = "macos")]
 mod native_menu;
@@ -352,14 +352,11 @@ fn saved_window(app_ron: &str) -> bool {
 /// unusable) is dropped first, so the window opens at its default size. `portable_file`: the
 /// portable copy's settings file, read instead of the user profile's.
 fn restores_window(portable_file: Option<&std::path::Path>) -> bool {
-    let Some(path) = portable_file.map(std::path::PathBuf::from).or_else(|| eframe::storage_dir(os_window::app_id()).map(|dir| dir.join("app.ron")))
-    else {
-        return false;
-    };
-    let Ok(mut ron) = std::fs::read_to_string(&path) else { return false };
+    let Some(path) = portable_file else { return false };
+    let Ok(mut ron) = std::fs::read_to_string(path) else { return false };
     // Through a temporary file: a failed write (a full disk) keeps the other saved settings.
     if let Some(fixed) = without_tiny_window(&ron)
-        && cadcraft_engine::atomic_write::write_atomic(&path, fixed.as_bytes()).is_ok()
+        && cadcraft_engine::atomic_write::write_atomic(path, fixed.as_bytes()).is_ok()
     {
         ron = fixed;
     }
@@ -389,7 +386,7 @@ const MIN_INNER_SIZE: [f32; 2] = [900.0, 560.0];
 /// its render pass (each attempt at starting the graphics sets its own, see [`renderer::apply`]).
 fn window_options(restoring: bool, stencil: u8, frame: Option<&cadcraft_ui_egui::framework::Decision>) -> eframe::NativeOptions {
     let viewport = egui::ViewportBuilder::default()
-        .with_title(os_window::name_for(os_window::identity()))
+        .with_title(if is_nightly() { "Aha Datum Nightly" } else { "Aha Datum" })
         .with_inner_size([1600.0, 1000.0])
         .with_min_inner_size(MIN_INNER_SIZE)
         .with_drag_and_drop(true)
@@ -429,9 +426,9 @@ fn built_version() -> &'static str {
     env!("CADCRAFT_BUILT_VERSION")
 }
 
-/// The stable line, exactly what clap prints for `--version`: `cadcraft <workspace version>`.
+/// The stable line, exactly what clap prints for `--version`: the command and the engine's version.
 fn version_string() -> String {
-    format!("cadcraft {}", cadcraft_engine::build_version())
+    format!("{} {}", build_flavor::COMMAND, cadcraft_engine::build_version())
 }
 
 /// The Nightly identity line every nightly script checks: `<App> <version> (nightly-v1)`, with the
@@ -453,39 +450,13 @@ fn log_version() -> String {
     format!("{} ({})", reported_version(), option_env!("CADCRAFT_BUILD_SHA").unwrap_or("dev"))
 }
 
-/// Agents in the open window: while the ArtCraft Launcher's switch (Settings › AI agents) names
-/// CADCraft, the agent link serves the control channel for `cadcraft-cli mcp` and publishes
-/// `agent-connection.json` in the settings folder (`cadcraft_ui_egui::agents`). `--control` manages
-/// its own server for the whole run instead. A Nightly build is not the app the launcher's switch
-/// names, so it takes no agents this way.
-fn agents(control_port: Option<u16>, settings_dir: Option<std::path::PathBuf>, ctx: &egui::Context) -> cadcraft_ui_egui::agents::Agents {
-    use craft_automation::agents::{AgentLink, AgentSwitch, remove_stale_connection};
-    if is_nightly() {
-        return Default::default();
-    }
-    // A file a crashed launch left behind names a port nothing serves.
-    if let Some(dir) = &settings_dir {
-        remove_stale_connection(dir);
-    }
-    let wake = ctx.clone();
-    // The launcher's app list names CADCraft by its catalog id.
-    let switch = AgentSwitch::watch(profile_root::APP_ID, move || wake.request_repaint());
-    match control_port {
-        Some(port) => cadcraft_ui_egui::agents::Agents::managed_by_launch(port, switch, settings_dir),
-        None => {
-            let link = AgentLink::new(settings_dir.clone(), format!("CADCraft {}", cadcraft_engine::build_version()));
-            cadcraft_ui_egui::agents::Agents::new(link, switch, settings_dir)
-        }
-    }
-}
-
 /// Whether this start runs the isolated Nightly flavor.
 fn is_nightly() -> bool {
     launch_profile::current().is_nightly()
 }
 
-fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
-    process_identity::initialize(build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1, os_window::id_for(LaunchIdentity::NightlyV1))
+fn initialize_studio_process_identity() -> Result<(), process_identity::IdentityError> {
+    process_identity::initialize(studio_profile::id())
 }
 
 /// Whether a refusal may also open a native message box. Standard error always carries the reason;
@@ -505,12 +476,12 @@ fn report_launch_profile_error(error: &str) {
         || cfg!(target_os = "macos")
         || (cfg!(target_os = "linux") && ["DISPLAY", "WAYLAND_DISPLAY"].into_iter().any(|key| std::env::var_os(key).is_some_and(|v| !v.is_empty())));
     if refusal_dialog(build_flavor::COMPILED, desktop_session, cfg!(target_os = "macos")) {
-        if let Err(error) = initialize_nightly_process_identity() {
+        if let Err(error) = initialize_studio_process_identity() {
             eprintln!("CADCraft launch profile: {error}");
             return;
         }
         let _ = rfd::MessageDialog::new()
-            .set_title(os_window::name_for(LaunchIdentity::NightlyV1))
+            .set_title("Aha Datum Nightly")
             .set_description(error)
             .set_level(rfd::MessageLevel::Error)
             .set_buttons(rfd::MessageButtons::Ok)
@@ -523,6 +494,13 @@ fn report_launch_profile_error(error: &str) {
 /// should return success without opening a window.
 fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     let argv: Vec<_> = std::env::args_os().skip(1).collect();
+    if build_flavor::COMPILED == build_flavor::BuildFlavor::Stable
+        && argv.len() == 1 && argv.first().is_some_and(|arg| arg == "--version" || arg == "-V")
+    {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), "{}", version_string());
+        return None;
+    }
     // Plain `--version` or `-V`: answered before resolving a home directory, root validation,
     // process identity, logging, IPC or any window.
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && build_flavor::version_query(&argv) {
@@ -530,6 +508,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
         let _ = writeln!(std::io::stdout(), "{}", nightly_version_line());
         return None;
     }
+    let argv = studio_profile::arguments(argv);
     let launch = launch_profile::prepare(build_flavor::COMPILED, argv).unwrap_or_else(|error| {
         report_launch_profile_error(&error.to_string());
         std::process::exit(2)
@@ -541,8 +520,10 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
         let _ = writeln!(std::io::stdout(), "{}", nightly_version_line());
         return None;
     }
+    if launch.is_version_query() { std::process::exit(2); }
+    studio_profile::confirm(&launch.profile);
     let identity = if launch.profile.is_nightly() { LaunchIdentity::NightlyV1 } else { LaunchIdentity::Stable };
-    if let Err(error) = initialize_nightly_process_identity().map_err(|e| e.to_string()).and_then(|()| os_window::select_identity(identity)) {
+    if let Err(error) = initialize_studio_process_identity().map_err(|e| e.to_string()).and_then(|()| os_window::select_identity(identity)) {
         report_launch_profile_error(&error);
         std::process::exit(2);
     }
@@ -600,6 +581,12 @@ fn skip_indirect_call_validation(options: &mut eframe::NativeOptions) {
 
 /// Parse CLI options (`--control`, `--sample`, files, `--version`), install logging and I/O hooks, build the services and app, and run eframe.
 fn main() -> eframe::Result {
+    studio_profile::guard();
+    // An upstream helper invocation is never an ordinary file-open request.
+    if std::env::args_os().skip(1).any(|arg| arg == "--finish-update" || arg.to_string_lossy().starts_with("--finish-update=")) {
+        eprintln!("This edition does not accept update helpers. Use Aha Store.");
+        return Ok(());
+    }
     // A copy of this program started to read or write a DWG file does only that. It is started
     // with `--dwg-worker` alone, so it is answered before the launch profile is required.
     if let Some(code) = cadcraft_io::dwg_worker::serve_if_asked() {
@@ -610,35 +597,13 @@ fn main() -> eframe::Result {
     cadcraft_ui_egui::dialogs::set_build_version(built_version());
     // First, so every start-up record is captured; see `logging`.
     let logger = logging::install();
-    // The update helper relaunches this binary after a self-update; it runs and exits here. A
-    // nightly build is updated by the Launcher only, so it never finishes a stable helper.
-    #[cfg(not(target_arch = "wasm32"))]
-    if !is_nightly()
-        && let Some(done) = craft_update::self_update::finish(&cadcraft_ui_egui::UPDATE_APP, &arguments)
-    {
-        if let Err(e) = done {
-            eprintln!("CADCraft update helper failed: {e}");
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
     // `--help` and `--version` print to standard output and exit 0. A usage error (an unknown or
     // repeated flag, a missing or bad value, a bad CADCRAFT_CONTROL_PORT) names the argument on
     // standard error and exits 2 before the window opens.
     let launch = launch_args::parse(launch_args::command(), arguments).unwrap_or_else(|e| e.exit());
     let vars = env::Env::read();
     let (control_port, sample, files, defaults) = (launch.control, launch.sample, launch.files, launch.defaults);
-    // A nightly launch accepts no control server: the inherited CADCRAFT_CONTROL_PORT and the
-    // Launcher's agent link belong to the stable app, and a second unauthenticated surface over
-    // the nightly profile is not part of the protocol.
-    let control_port = if is_nightly() {
-        if control_port.is_some() {
-            eprintln!("CADCraft Nightly: the control server is off in this channel; the option is ignored");
-        }
-        None
-    } else {
-        control_port
-    };
+    if control_port.is_some() { std::process::exit(2); }
     // The log file lives under the settings directory; opened after the arguments, so `--version`
     // leaves no file behind. Records logged until now are written to it first.
     if let Some(logger) = logger {
@@ -656,7 +621,7 @@ fn main() -> eframe::Result {
     // read the defaults file, and the launch would exit without checking it.
     let handed = single_instance::absolute(&files);
     let may_hand_off = handed.is_some() && !launch.new_window && !files.is_empty() && control_port.is_none() && !sample && defaults.is_none();
-    let instance = match single_instance::claim(handed.as_deref().unwrap_or_default(), may_hand_off, launch_profile::current().root()) {
+    let instance = match single_instance::claim(handed.as_deref().unwrap_or_default(), may_hand_off, Some(studio_profile::root())) {
         single_instance::Claim::HandedOff => return Ok(()),
         single_instance::Claim::Primary(server) => Some(server),
         single_instance::Claim::Alone => None,
@@ -707,10 +672,7 @@ fn main() -> eframe::Result {
     // bar carries the window buttons, unless Options ▸ Display ▸ Use system title bar is on.
     let title_bar = cadcraft_ui_egui::title_bar::decide(forced_x11, restored.as_ref().is_some_and(|ui| ui.system_title_bar));
     let frame = cadcraft_ui_egui::framework::frame_decision(forced_x11).or_else(|| title_bar.as_ref().map(|t| t.decision().clone()));
-    let persistence_path = vars
-        .portable_storage_file
-        .clone()
-        .or_else(|| std::env::var_os("CADCRAFT_CONFIG_DIR").and_then(|_| vars.config_dir.as_ref().map(|d| d.join("app.ron"))));
+    let persistence_path = Some(studio_profile::root().join("app.ron"));
     let mut options = eframe::NativeOptions {
         // The crosshair is drawn by the app: present without a vsync queue on Windows and Linux/BSD
         // (X11 swapchains hold two frames back; DX12 FIFO makes each input wait a whole vblank),
@@ -767,7 +729,7 @@ fn main() -> eframe::Result {
             // it, so nothing after `run_native` can be relied on there.
             app.services.at_exit = Some(Box::new(move || nightly_session::finish_once(&exit_watch, previous_unclean)));
             if previous_unclean {
-                app.set_status("CADCraft Nightly ended unexpectedly last time; your drawings were recovered where autosave had them.");
+                app.set_status("Aha Datum Nightly ended unexpectedly last time; your drawings were recovered where autosave had them.");
             }
             // File dialogs are sheets on macOS: a modal loop inside the event handler crashes the
             // app when the dialog is resized (#1527).
@@ -834,10 +796,6 @@ fn main() -> eframe::Result {
             // Autosave files (SAVEFILEPATH) default to `<settings dir>/autosave`.
             if let Some(dir) = &vars.config_dir {
                 app.enable_autosave(&dir.join("autosave"));
-                // A nightly build is updated by the Launcher, never by the app's own update check.
-                if !is_nightly() {
-                    app.enable_update_check();
-                }
                 // Startup LISP (acad.lsp, acaddoc.lsp) is read from `<settings>/support`; the
                 // folder is made so it is there to put them in.
                 let support = dir.join("support");
@@ -855,11 +813,7 @@ fn main() -> eframe::Result {
             }
             // On the GPU with the window's stencil buffer, or on the CPU when the GPU refuses the canvas.
             started.install(&mut app, cc.wgpu_render_state.as_ref());
-            if let Some(port) = control_port {
-                let rx = control_server::start(port, cc.egui_ctx.clone());
-                app = app.with_control(rx);
-            }
-            app.agents = agents(control_port, vars.config_dir.clone(), &cc.egui_ctx);
+            app.agents = Default::default(); // No consent switch, link, or exposed port.
             if sample {
                 let _ = app.run("ui.sample", serde_json::json!({}));
             }
@@ -1086,7 +1040,7 @@ mod tests {
         let nightly = nightly_version_line();
         assert_eq!(nightly, format!("CADCraft {} (nightly-v1)", super::built_version()));
         assert!(!nightly.contains("Nightly "), "the version line must not rename the app: {nightly}");
-        assert_eq!(version_string(), format!("cadcraft {}", cadcraft_engine::build_version()));
+        assert_eq!(version_string(), format!("{} {}", super::build_flavor::COMMAND, cadcraft_engine::build_version()));
     }
 
     /// View ▸ Theme ▸ System on Linux: winit reports no theme, so the desktop's answer stands in;

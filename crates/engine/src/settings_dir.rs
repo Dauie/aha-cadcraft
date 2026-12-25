@@ -32,11 +32,11 @@ pub fn set(dir: Option<PathBuf>) {
     }
 }
 
-/// The settings directory: the host's choice, else the platform's.
+/// Only a host-selected settings directory is available.
 pub fn current() -> Option<PathBuf> {
     match CHOSEN.lock().ok().and_then(|c| c.clone()) {
         Some(choice) => choice,
-        None => platform(|k| std::env::var_os(k)),
+        None => None, // No implicit desktop or CLI access to a legacy profile.
     }
 }
 
