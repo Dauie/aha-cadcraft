@@ -180,6 +180,7 @@ mod web {
         cadcraft_engine::cmd::file::set_dwg_notes(cadcraft_io::dwg_notes);
         let Some(canvas) = app_canvas() else {
             log::error!("missing <canvas id=\"{CANVAS_ID}\">");
+            crate::aha_handoff::started(false);
             return;
         };
         // `?host=parent`: a same-origin page framing CADCraft (such as a Nextcloud app) opens
