@@ -56,6 +56,7 @@ pub mod grip_dyn;
 pub mod i18n;
 pub mod icons;
 pub mod keys;
+pub mod keystrokes;
 pub mod layers;
 pub mod layout_mode;
 pub mod managers;
@@ -372,6 +373,8 @@ pub struct CadApp {
     /// Admitted `ui.screenshot` requests, including completed-but-undrained ones.
     pub(crate) shots: capture::Shots,
     pub synthetic: Vec<egui::Event>,
+    /// Hands the keys of a slow frame over in steps, so that fast typing loses none.
+    pub(crate) keystrokes: keystrokes::Keystrokes,
     /// Paste commands waiting for the system clipboard ([`clipboard::defer`]).
     pub(crate) paste: clipboard::Paste,
     /// Keys, text and clipboard events a floating panel's own OS window left over, with the
@@ -535,6 +538,7 @@ impl CadApp {
             capture_identity_epoch: 0,
             shots: capture::Shots::default(),
             synthetic: Vec::new(),
+            keystrokes: Default::default(),
             paste: clipboard::Paste::default(),
             forwarded: Vec::new(),
             forwarded_modifiers: None,
@@ -1348,6 +1352,8 @@ impl CadApp {
     /// the buffer is never injected again; the next batch waits for a real `ui` pass to consume
     /// the previous one.
     pub fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // Fast typing: keys that open, close or leave something each get a frame of their own.
+        self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
         capture::note_raw_geometry(self, ctx, raw);
         // The forwarded window's modifiers hold for the frame its keys go in (Shift+Copy is
         // COPYBASE); the next frame puts the main window's back, before its own changes.
