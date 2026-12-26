@@ -60,6 +60,9 @@ mod web {
             // (including a hidden tab's) is idempotent and keeps the parent's guard current.
             if let Some(bridge) = &self.2 {
                 bridge.report_dirty(&self.0);
+            } else {
+                // Closing or reloading the tab asks first while a drawing or an edited block is unsaved.
+                craft_quit::web::hold_leave(self.0.session.docs.iter().any(|d| d.is_dirty() || d.block_unsaved()));
             }
             self.0.close_path(ctx);
         }

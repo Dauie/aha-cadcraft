@@ -457,7 +457,7 @@ fn report_renders_as_markdown_and_json() {
         files: vec![check_bytes(&dxf, "synthetic/a.dxf", &opts), check_bytes(b"AC1032 broken", "dwg/broken.dwg", &opts)],
     };
     let md = report.to_markdown();
-    assert!(md.starts_with("# CADCraft round-trip report"), "{md}");
+    assert!(md.starts_with("# Aha Datum round-trip report"), "{md}");
     assert!(md.contains("| `synthetic/a.dxf` | DXF AC1032 |"), "{md}");
     assert!(md.contains("dxf → dxf") && md.contains("dxf → dwg"), "{md}");
     assert!(md.contains("| `dwg/broken.dwg` | DWG AC1032 |") && md.contains("**failed**"), "{md}");
@@ -707,10 +707,10 @@ fn a_panic_fails_even_when_the_baseline_was_taken_with_it() {
     let base = Baseline::from_report(&r);
     assert!(!base.files["a.dxf"].routes["dxf → dxf"].ok);
     let (reg, _) = verdict(&base, &r);
-    assert_eq!(reg, ["a.dxf (dxf → dxf): CADCraft panicked"]);
+    assert_eq!(reg, ["a.dxf (dxf → dxf): Aha Datum panicked"]);
     r.files[1].open_error = Some("CRASH (panic): x".into());
     let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-    assert_eq!(reg, ["a.dxf (dxf → dxf): CADCraft panicked", "sub/b.dwg: CADCraft panicked opening it"]);
+    assert_eq!(reg, ["a.dxf (dxf → dxf): Aha Datum panicked", "sub/b.dwg: Aha Datum panicked opening it"]);
 }
 
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
@@ -769,11 +769,11 @@ fn panics_the_dwg_library_catches_are_panics_too() {
         let mut r = baseline_report();
         r.files[1].open_error = Some(text.into());
         let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-        assert_eq!(reg, ["sub/b.dwg: CADCraft panicked opening it"], "{text}");
+        assert_eq!(reg, ["sub/b.dwg: Aha Datum panicked opening it"], "{text}");
         let mut r = baseline_report();
         r.files[0].routes[1].save_error = Some(text.into());
         let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-        assert_eq!(reg, ["a.dxf (dxf → dwg): CADCraft panicked"], "{text}");
+        assert_eq!(reg, ["a.dxf (dxf → dwg): Aha Datum panicked"], "{text}");
     }
     // An ordinary failure to read is not one.
     let mut r = baseline_report();
@@ -799,7 +799,7 @@ fn caught_dwg_panics_in_other_words_are_not_known_failures() {
     assert!(!base.files["a.dwg"].opens && !base.files["b.dxf"].routes["dxf → dwg"].ok, "{base:#?}");
     // An ordinary failure the baseline has is accepted.
     assert_eq!(base.check(&run(open, save)), baseline::Verdict::default());
-    let panicked = ["a.dwg: CADCraft panicked opening it", "b.dxf (dxf → dwg): CADCraft panicked"];
+    let panicked = ["a.dwg: Aha Datum panicked opening it", "b.dxf (dxf → dwg): Aha Datum panicked"];
     for text in ["the DWG application object conversion failed", "the DWG proxy conversion failed"] {
         assert_eq!(base.check(&run(text, save)).regressions, panicked[..1], "{text}");
     }
@@ -871,7 +871,7 @@ fn a_panic_counting_or_comparing_what_was_read_is_a_regression() {
         let mut r = baseline_report();
         r.files[0].open_notes.push(note.into());
         let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-        assert_eq!(reg, [format!("a.dxf: CADCraft panicked ({note})")]);
+        assert_eq!(reg, [format!("a.dxf: Aha Datum panicked ({note})")]);
     }
     // An ordinary note is not one.
     let mut r = baseline_report();
@@ -917,7 +917,7 @@ fn a_run_that_did_not_get_so_far_is_not_judged_by_what_it_did_not_reach() {
     panicked.files[0].read = Comparison::default();
     panicked.files[0].open_notes.push("comparing what was read with the file: CRASH (panic): x".into());
     let (reg, imp) = verdict(&base, &panicked);
-    assert_eq!(reg, ["a.dxf: CADCraft panicked (comparing what was read with the file: CRASH (panic): x)"]);
+    assert_eq!(reg, ["a.dxf: Aha Datum panicked (comparing what was read with the file: CRASH (panic): x)"]);
     assert!(imp.is_empty(), "{imp:?}");
 }
 
@@ -1057,7 +1057,7 @@ fn a_panic_the_dwg_library_notes_for_one_record_is_a_panic() {
     let mut r = baseline_report();
     r.files[1].open_notes.push(note.into());
     let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-    assert_eq!(reg, [format!("sub/b.dwg: CADCraft panicked ({note})")]);
+    assert_eq!(reg, [format!("sub/b.dwg: Aha Datum panicked ({note})")]);
     // The note's panic does not make the comparison count as empty: the read numbers are still compared.
     let mut r = baseline_report();
     r.files[1].open_notes.push(note.into());
@@ -1079,7 +1079,7 @@ fn a_panic_noted_only_when_a_saved_file_is_reopened_is_a_panic() {
     let mut r = baseline_report();
     r.files[0].routes[1].reopen_notes.push(note.into());
     let (reg, _) = verdict(&Baseline::from_report(&r), &r);
-    assert_eq!(reg, [format!("a.dxf (dxf \u{2192} dwg): CADCraft panicked reopening it ({note})")]);
+    assert_eq!(reg, [format!("a.dxf (dxf \u{2192} dwg): Aha Datum panicked reopening it ({note})")]);
     // An ordinary note there, and the harness's guard (a panic in its own step), are told apart.
     let mut r = baseline_report();
     r.files[0].routes[1].reopen_notes.push("DWG: proxy entity 2F left out: unknown class".into());

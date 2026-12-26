@@ -56,10 +56,10 @@ impl NativeMenu {
         let mut submenus = Vec::new();
         let mut counter = 0usize;
         let app_menu = Submenu::new(os_window::drawn_name(), true);
-        let about = MenuItem::with_id("cc-about", i18n::tr(language, "About CADCraft").replace("CADCraft", os_window::drawn_name()), true, None);
+        let about = MenuItem::with_id("cc-about", i18n::tr(language, "About Aha Datum").replace("Aha Datum", os_window::drawn_name()), true, None);
         let predefined = vec![
             ("Services", PredefinedMenuItem::services(Some(i18n::tr(language, "Services")))),
-            ("Hide CADCraft", PredefinedMenuItem::hide(Some(&i18n::tr(language, "Hide CADCraft").replace("CADCraft", os_window::drawn_name())))),
+            ("Hide Aha Datum", PredefinedMenuItem::hide(Some(&i18n::tr(language, "Hide Aha Datum").replace("Aha Datum", os_window::drawn_name())))),
             ("Hide Others", PredefinedMenuItem::hide_others(Some(i18n::tr(language, "Hide Others")))),
             ("Show All", PredefinedMenuItem::show_all(Some(i18n::tr(language, "Show All")))),
         ];
@@ -72,9 +72,9 @@ impl NativeMenu {
                 let _ = app_menu.append(&PredefinedMenuItem::separator());
             }
         }
-        let quit = MenuItem::with_id(craft_quit::QUIT_MENU_ID, i18n::tr(language, "Quit CADCraft").replace("CADCraft", os_window::drawn_name()), true, accel("Cmd+Q"));
+        let quit = MenuItem::with_id(craft_quit::QUIT_MENU_ID, i18n::tr(language, "Quit Aha Datum").replace("Aha Datum", os_window::drawn_name()), true, accel("Cmd+Q"));
         let _ = app_menu.append(&quit);
-        items.insert("cc-about".into(), ("ui.dialog.about".into(), "About CADCraft".into(), about));
+        items.insert("cc-about".into(), ("ui.dialog.about".into(), "About Aha Datum".into(), about));
         items.insert("cc-settings".into(), ("options".into(), "Settings...".into(), settings));
         let _ = menu.append(&app_menu);
         for (title, entries) in menus::tree(app) {
@@ -131,12 +131,12 @@ impl NativeMenu {
         if self.language != language {
             self.language = language;
             for (_, label, item) in self.items.values() {
-                item.set_text(i18n::tr(language, label).replace("CADCraft", os_window::drawn_name()));
+                item.set_text(i18n::tr(language, label).replace("Aha Datum", os_window::drawn_name()));
             }
             for (label, item) in &self.predefined {
-                item.set_text(i18n::tr(language, label).replace("CADCraft", os_window::drawn_name()));
+                item.set_text(i18n::tr(language, label).replace("Aha Datum", os_window::drawn_name()));
             }
-            self.quit.set_text(i18n::tr(language, "Quit CADCraft").replace("CADCraft", os_window::drawn_name()));
+            self.quit.set_text(i18n::tr(language, "Quit Aha Datum").replace("Aha Datum", os_window::drawn_name()));
             for (label, submenu) in &self.submenus {
                 submenu.set_text(i18n::tr_menu(language, label));
             }

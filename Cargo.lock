@@ -995,6 +995,7 @@ dependencies = [
  "cadcraft-fonts",
  "cadcraft-io",
  "cadcraft-ui-egui",
+ "craft-quit",
  "craft-ui",
  "craft-web-api",
  "craft-web-host",

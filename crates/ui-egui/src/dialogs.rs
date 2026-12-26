@@ -355,7 +355,7 @@ fn about(ctx: &egui::Context, open: &mut bool) {
     let t = Tokens::get();
     let tab_id = egui::Id::unique("about_tab");
     egui::Window::new(crate::tl!("About Aha Datum"))
-        .id(egui::Id::unique("About CADCraft"))
+        .id(egui::Id::unique("About Aha Datum"))
         .open(open)
         .default_size(vec2(820.0, 420.0))
         .collapsible(false)
@@ -380,7 +380,10 @@ fn about(ctx: &egui::Context, open: &mut bool) {
                     ui.label(crate::tl!("Computer-aided design and drafting: an open-source, clean-room CAD application written in pure Rust."));
                     ui.add_space(6.0);
                     ui.label(RichText::new(crate::tl!("An independent Aha Studio fork of CADCraft by the ArtCraft team and community.")).color(t.text_dim));
-                    ui.hyperlink_to("getartcraft.com/apps/cadcraft", "https://getartcraft.com/apps/cadcraft");
+                    ui.hyperlink_to("Original CADCraft website", "https://getartcraft.com/apps/cadcraft");
+                    ui.hyperlink_to("Original CADCraft source", "https://github.com/storytold/cadcraft");
+                    // Community pages are left out of the browser edition.
+                    #[cfg(not(target_arch = "wasm32"))]
                     ui.hyperlink_to(crate::tl!("Upstream ArtCraft Discord"), "https://discord.gg/artcraft");
                     ui.add_space(6.0);
                     ui.label(RichText::new(crate::tl!("MIT OR Apache-2.0. Not affiliated with Autodesk, Inc.")).small().color(t.text_faint));

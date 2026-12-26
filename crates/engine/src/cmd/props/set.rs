@@ -455,7 +455,7 @@ pub(super) fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
             if crate::cmd::hatch::changes_record(e, &after) {
                 return Err(bad(
                     "properties.set",
-                    format!("{}: the frozen layers a hatch is traced without are kept by CADCraft and can't be set as raw data", h.hex()),
+                    format!("{}: the frozen layers a hatch is traced without are kept by Aha Datum and can't be set as raw data", h.hex()),
                 ));
             }
             if after.len() > cadcraft_doc::MAX_XDATA_GROUPS {

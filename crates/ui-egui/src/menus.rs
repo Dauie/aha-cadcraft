@@ -133,7 +133,7 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     #[cfg(not(target_arch = "wasm32"))]
     ("ui.updates.check", "Updates via Aha Store", &["Help", "Updates via Aha Store"], None),
     ("ui.dialog.about", "About Aha Datum", &["Help", "About Aha Datum"], None),
-    ("ui.dialog.commands", "Command Reference", &["Help", "CADCraft Help"], Some("F1")),
+    ("ui.dialog.commands", "Command Reference", &["Help", "Aha Datum Help"], Some("F1")),
     ("ui.toggle.history", "Command History", &["Window", "Command History"], Some("F2")),
     ("ui.cmdline.lines", "Command Line History Lines", &[], None),
     ("ui.cmdline.clear", "Clear Command History", &[], None),
@@ -368,11 +368,11 @@ fn run_ui_toggle_command(app: &mut CadApp, id: &str, params: &Value) -> Option<R
 const NO_BANGLA_FONT: &str = if cfg!(target_arch = "wasm32") {
     "The web version has no Bangla font, so the interface stays in English. Use the desktop app for Bangla."
 } else if cfg!(windows) {
-    "No Bangla font is installed, so the interface stays in English. Install one (Nirmala UI or Vrinda) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Nirmala UI or Vrinda) and restart Aha Datum to use Bangla."
 } else if cfg!(target_os = "macos") {
-    "No Bangla font is installed, so the interface stays in English. Install one (Kohinoor Bangla or Bangla MN) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Kohinoor Bangla or Bangla MN) and restart Aha Datum to use Bangla."
 } else {
-    "No Bangla font is installed, so the interface stays in English. Install one (Noto Sans Bengali or Lohit Bengali) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Noto Sans Bengali or Lohit Bengali) and restart Aha Datum to use Bangla."
 };
 
 fn run_language_command(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value, String>> {

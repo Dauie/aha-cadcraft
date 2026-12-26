@@ -75,10 +75,10 @@ pub type Result<T> = std::result::Result<T, IoError>;
 /// Restore CADCraft's public diagnostics after the shared byte bridge supplies generic wording.
 fn cadcraft_dwg_message(message: &str) -> String {
     message
-        .replace("accepted by this bridge", "CADCraft opens")
-        .replace("types this bridge can't preserve", "types CADCraft doesn't keep")
-        .replace("this bridge writes", "CADCraft writes")
-        .replace("accepted for DWG conversion", "CADCraft converts to DWG")
+        .replace("accepted by this bridge", "Aha Datum opens")
+        .replace("types this bridge can't preserve", "types Aha Datum doesn't keep")
+        .replace("this bridge writes", "Aha Datum writes")
+        .replace("accepted for DWG conversion", "Aha Datum converts to DWG")
 }
 
 fn dwg_error(message: String) -> IoError {

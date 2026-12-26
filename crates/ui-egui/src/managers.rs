@@ -863,6 +863,15 @@ fn device_label(page: &cadcraft_doc::PageSetup) -> &str {
     if page.device.trim().is_empty() { "None" } else { page.device.as_str() }
 }
 
+/// A plot device as people see it. Drawings keep the built-in devices' own names, so that they plot alike here
+/// and in CADCraft.
+fn shown_device(name: &str) -> String {
+    match name.trim().get("CADCraft ".len()..) {
+        Some(kind) if cadcraft_engine::cmd::plotters::is_builtin(name) => format!("Aha Datum {kind}"),
+        _ => name.to_string(),
+    }
+}
+
 /// A page setup's plot style table, or `"None"`.
 fn style_label(page: &cadcraft_doc::PageSetup) -> &str {
     if cadcraft_doc::no_plot_style_table(&page.plot_style_table) { "None" } else { page.plot_style_table.as_str() }
@@ -906,7 +915,7 @@ fn page_rows(
     let mut change = None;
     ui.label(crate::tl!("Printer/plotter"));
     egui::ComboBox::from_id_salt(salt.with("device"))
-        .selected_text(if device_label(page) == "None" { crate::tl!("None") } else { device_label(page) })
+        .selected_text(if device_label(page) == "None" { crate::tl!("None").to_string() } else { shown_device(device_label(page)) })
         .width(190.0)
         .show_ui(ui, |ui| {
             if ui
@@ -919,7 +928,7 @@ fn page_rows(
             }
             for dev in choices.devices.iter() {
                 let on = dev.name.eq_ignore_ascii_case(&page.device);
-                if ui.selectable_label(on, &dev.name).on_hover_text(format!("{} ({})", dev.description, dev.output.as_str().to_uppercase())).clicked()
+                if ui.selectable_label(on, shown_device(&dev.name)).on_hover_text(format!("{} ({})", dev.description, dev.output.as_str().to_uppercase())).clicked()
                     && (force || !on)
                 {
                     change = Some(("device", json!(dev.name)));

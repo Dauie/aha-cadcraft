@@ -487,7 +487,7 @@ fn read_budgeted(
         let n = rx.curves.cut;
         let which = if n == 1 { "hatch has" } else { "hatches have" };
         d.read_notes.push(format!(
-            "DXF: {n} {which} more boundary curve points than CADCraft reads from one file; past that, elliptic and spline edges were read coarsely."
+            "DXF: {n} {which} more boundary curve points than Aha Datum reads from one file; past that, elliptic and spline edges were read coarsely."
         ));
     }
     // Defpoints never plots, in the layer table or in a saved layer state (a restore copies it).

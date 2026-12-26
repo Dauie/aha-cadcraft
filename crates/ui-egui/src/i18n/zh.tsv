@@ -28,7 +28,7 @@
 	= Equals	= 等于
 	> Greater than	> 大于
 	About	关于
-	About CADCraft	关于 CADCraft
+	About Aha Datum	关于 Aha Datum
 	Absolute	绝对
 	Add Leader	添加引线
 	Align	对齐
@@ -84,7 +84,7 @@
 	ByBlock	ByBlock
 	ByColor	ByColor
 	ByLayer	ByLayer
-	CADCraft Help	CADCraft 帮助
+	Aha Datum Help	Aha Datum 帮助
 	Cancel	取消
 	Cartesian (x, y)	笛卡尔坐标 (x, y)
 	Center	中心
@@ -611,7 +611,7 @@
 	Quick Select Properties	快速选择特性
 	Quick Select...	快速选择...
 	QuickCalc	快速计算器
-	Quit CADCraft	退出 CADCraft
+	Quit Aha Datum	退出 Aha Datum
 	Radius	半径
 	Raster Image	光栅图像
 	Raster Image Reference...	光栅图像参照...
@@ -1029,7 +1029,7 @@
 @plural	{n} contributor	{n} 位贡献者|{n} 位贡献者
 	Drawing as bytes	字节形式的图形
 	Services	服务
-	Hide CADCraft	隐藏 CADCraft
+	Hide Aha Datum	隐藏 Aha Datum
 	Hide Others	隐藏其他人
 	Accessibility	辅助功能
 	Show System Cursor	显示系统光标
@@ -1136,7 +1136,7 @@
 	An array that would create more objects than this is refused.	将拒绝创建超出此对象数量的阵列。
 	Time-sensitive right-click: a quick click is Enter, holding opens the menu	时间敏感右键：快速点击相当于回车，按住不放打开菜单
 	Turned off, a right-click while a command runs always opens the shortcut menu.	关闭后，在命令运行期间右键单击总是打开快捷菜单。
-	CADCraft keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	CADCraft 会为你的用户账号保留这些偏好设置、对象捕捉模式和绘图切换开关，并在启动时恢复它们。
+	Aha Datum keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	Aha Datum 会为你的用户账号保留这些偏好设置、对象捕捉模式和绘图切换开关，并在启动时恢复它们。
 	Reset to Defaults	恢复默认设置
 	Copy as JSON	复制为 JSON
 	Reset keeps the interface language.	重置时会保留界面语言。
@@ -1259,7 +1259,7 @@
 	Reinitialize	重新初始化
 	Update Data Links	更新数据链接
 	Dim scale overall	全局标注比例
-	CADCraft	CADCraft
+	Aha Datum	Aha Datum
 	Enter	输入
 	Temporary track point	临时追踪点
 	Plot Window	窗口打印
@@ -1549,7 +1549,7 @@ menu	View	视图
 	Edit Text	编辑文字
 	The drawing changed. Close the window and open it again.	图纸已切换。请关闭窗口后重新打开。
 	Use system title bar	使用系统标题栏
-	Show a basic title bar for the window buttons above CADCraft's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	在 CADCraft 自己的标题栏上方显示带窗口按钮的基本标题栏。GNOME 不为应用绘制标题栏，因此此标题栏不跟随其主题。
+	Show a basic title bar for the window buttons above Aha Datum's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	在 Aha Datum 自己的标题栏上方显示带窗口按钮的基本标题栏。GNOME 不为应用绘制标题栏，因此此标题栏不跟随其主题。
 
 # ArtCraft feature naming
 	Additional Tools	其他工具
