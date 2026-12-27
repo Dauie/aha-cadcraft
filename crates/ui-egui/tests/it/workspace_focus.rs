@@ -100,6 +100,38 @@ fn toolbar_tab_and_shift_tab_move_and_activate_once() {
 }
 
 #[test]
+fn native_tab_return_and_end_reach_drawing_controls_without_waiting() {
+    let mut h = harness();
+    focus(&mut h, "New Drawing (⌘N)");
+    let key_frame = |h: &mut Harness<'_, CadApp>, key, modifiers| {
+        tap(h, key, modifiers);
+        steps(h, 1);
+    };
+    key_frame(&mut h, Key::Tab, Modifiers::NONE);
+    assert!(h.get_by_label("Open (⌘O)").is_focused());
+    key_frame(&mut h, Key::Tab, Modifiers::SHIFT);
+    assert!(h.get_by_label("New Drawing (⌘N)").is_focused());
+    let docs = h.state().session.docs.len();
+    key_frame(&mut h, Key::Enter, Modifiers::NONE);
+    assert_eq!(h.state().session.docs.len(), docs + 1, "Return starts the new drawing");
+    steps(&mut h, 2);
+    assert_eq!(h.state().session.docs.len(), docs + 1, "Return does not open two drawings");
+
+    h.state_mut().run("ui.toggle.quickcalc", serde_json::json!({})).unwrap();
+    steps(&mut h, 4);
+    h.get_by_role_and_label(Role::TabPanel, "QuickCalc").get_all_by_role(Role::TextInput).next().unwrap().focus();
+    steps(&mut h, 2);
+    assert!(h.ctx.text_edit_focused());
+    type_text(&mut h, "3+");
+    key_frame(&mut h, Key::Home, Modifiers::NONE);
+    key_frame(&mut h, Key::End, Modifiers::NONE);
+    type_text(&mut h, "4");
+    let panel = h.get_by_role_and_label(Role::TabPanel, "QuickCalc");
+    let expression = panel.get_all_by_role(Role::TextInput).next().unwrap();
+    assert_eq!(expression.value().as_deref(), Some("3+4"), "End places the caret at the end of the expression");
+}
+
+#[test]
 fn toolset_tabs_traverse_and_activate_without_drafting_commands() {
     let mut h = harness();
     focus(&mut h, "New Drawing (⌘N)");
