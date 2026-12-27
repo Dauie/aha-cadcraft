@@ -1,6 +1,26 @@
-//! Publish a complete, marked edition directory. No replace operation or in-place repair.
-use std::path::Path;
-use super::MARKER;
+//! Select a complete, marked edition directory. The GUI may publish it; the CLI checks it in place.
+use std::path::{Component, Path, PathBuf};
+
+pub(super) const STABLE: &str = "com.ahaos.studio.datum";
+pub(super) const NIGHTLY: &str = "com.ahaos.studio.datum.nightly";
+pub(super) const MARKER: &str = ".aha-studio-profile-v1";
+
+pub(super) fn choose(home: PathBuf, app: &str) -> Option<PathBuf> {
+    if !home.is_absolute() || home.parent().is_none() || home.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    let base = if cfg!(windows) { home } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        home.join(".config")
+    };
+    Some(base.join(app))
+}
+
+pub(super) fn platform(app: &str) -> Option<PathBuf> {
+    let variable = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
+    std::env::var_os(variable).and_then(|h| choose(h.into(), app))
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Failure { Unsupported, Parent, Existing, Staging, Commit, Sync, Changed }

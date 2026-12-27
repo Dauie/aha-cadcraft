@@ -823,9 +823,15 @@ fn main() -> eframe::Result {
             // On the GPU with the window's stencil buffer, or on the CPU when the GPU refuses the canvas.
             started.install(&mut app, cc.wgpu_render_state.as_ref());
             // Only an explicit start option opens this server. Do not watch the original launcher's consent.
-            if let Some(port) = control_port {
-                let rx = control_server::start(port, cc.egui_ctx.clone());
+            if let Some(port) = control_port
+                && let Some((bound_port, rx)) = control_server::start(port, cc.egui_ctx.clone())
+            {
                 app = app.with_control(rx);
+                app.agents = cadcraft_ui_egui::agents::Agents::managed_by_launch(
+                    bound_port,
+                    craft_automation::agents::AgentSwitch::fixed(false, false),
+                    None,
+                );
             }
             if sample {
                 let _ = app.run("ui.sample", serde_json::json!({}));

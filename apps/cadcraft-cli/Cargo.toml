@@ -26,6 +26,13 @@ same-file = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 
+# Use the desktop's existing marked-profile validation for headless MCP.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "process"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "=0.2.191"
+
 [dev-dependencies]
 # Shell completions and man pages (examples/man-and-completions.rs, for the Linux packages); not
 # in the binary.

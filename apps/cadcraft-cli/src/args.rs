@@ -305,6 +305,7 @@ pub(crate) struct CommandsArgs {
 
 /// Run the MCP server on stdio: a headless drawing session, or an explicitly selected Aha Datum window
 #[derive(Args)]
+#[command(after_help = "AHA_DATUM_CONFIG_DIR selects the headless settings folder (empty: no settings).\nIf unset, use the existing Aha Datum profile for this build's channel.")]
 pub(crate) struct McpArgs {
     /// Bridge to an Aha Datum window opened with --control (e.g. 127.0.0.1:7979)
     #[arg(long, value_name = "HOST:PORT", value_parser = connect_addr)]

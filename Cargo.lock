@@ -801,6 +801,8 @@ dependencies = [
  "clap",
  "clap_complete",
  "clap_mangen",
+ "libc",
+ "rustix 1.1.6",
  "same-file",
  "serde_json",
  "thiserror 2.0.21",

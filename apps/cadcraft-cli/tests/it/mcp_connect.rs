@@ -14,9 +14,8 @@ fn mcp(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cadcraft-cli"))
         .arg("mcp")
         .args(args)
-        // No settings folder: plain `mcp` can't find a window and serves headless, whatever the
-        // ArtCraft Launcher's switch says on this computer.
-        .env("CADCRAFT_CONFIG_DIR", "")
+        // Do not read settings from the default Aha Datum profile in this headless fixture.
+        .env("AHA_DATUM_CONFIG_DIR", "")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

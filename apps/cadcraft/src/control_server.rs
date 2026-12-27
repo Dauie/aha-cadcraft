@@ -66,11 +66,17 @@ impl Default for Limits {
     }
 }
 
+fn bind(port: u16) -> std::io::Result<(TcpListener, u16)> {
+    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    let port = listener.local_addr()?.port();
+    Ok((listener, port))
+}
+
 /// Start the loopback server with a fresh session token and a bounded request queue.
-/// Binding or token-issuance failure returns a disconnected receiver.
-pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
-    match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(l) => {
+/// Return the actual bound port (including for `--control 0`), or `None` on failure.
+pub fn start(port: u16, ctx: egui::Context) -> Option<(u16, Receiver<ControlRequest>)> {
+    match bind(port) {
+        Ok((listener, port)) => {
             // Loopback TCP cannot tell local users apart, so issue an unguessable per-session
             // token in an owner-only file and require it on every request (CWE-306). A client
             // (the MCP bridge) reads it from the file, which needs the desktop user's filesystem
@@ -79,17 +85,17 @@ pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
                 Ok(t) => Arc::new(t),
                 Err(e) => {
                     log::error!("control server not started: could not write the control token: {e}");
-                    return sync_channel::<ControlRequest>(0).1;
+                    return None;
                 }
             };
             if let Ok(path) = cadcraft_mcp::control_token::token_path(port) {
                 log::info!("control server listening on 127.0.0.1:{port} (token in {})", path.display());
             }
-            serve_listener(l, Limits::default(), ctx, token)
+            Some((port, serve_listener(listener, Limits::default(), ctx, token)))
         }
         Err(e) => {
             log::error!("control server failed to bind 127.0.0.1:{port}: {e}");
-            sync_channel::<ControlRequest>(0).1
+            None
         }
     }
 }
@@ -529,6 +535,14 @@ fn serve(stream: TcpStream, tx: &SyncSender<ControlRequest>, ctx: &egui::Context
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn automatic_control_port_is_the_bound_port() {
+        let (listener, port) = super::bind(0).unwrap();
+        assert_ne!(port, 0);
+        assert_eq!(listener.local_addr().unwrap(), ([127, 0, 0, 1], port).into());
+        assert!(super::bind(port).is_err());
+    }
 
     /// A failed accept is followed by a wait before the next one, so a listener that keeps
     /// failing does not spin, and the connections around the failures still come through.

@@ -1,6 +1,10 @@
 use super::args::{McpArgs, McpTarget};
 use super::error::{CliError, Result};
 use super::output::Streams;
+use std::path::PathBuf;
+
+#[path = "../../cadcraft/src/studio_profile/publication.rs"]
+mod publication;
 
 /// No launcher consent is consulted. Only a named `--connect` endpoint can reach a window.
 pub(crate) fn mcp(a: &McpArgs, io: &mut Streams<'_>) -> Result {
@@ -24,12 +28,27 @@ pub(crate) fn mcp(a: &McpArgs, io: &mut Streams<'_>) -> Result {
             ));
             Box::new(remote)
         }
-        McpTarget::Live { read_roots, write_roots, .. } | McpTarget::Headless { read_roots, write_roots } => headless(&read_roots, &write_roots)?,
+        McpTarget::Live { read_roots, write_roots, .. } | McpTarget::Headless { read_roots, write_roots } => {
+            cadcraft_engine::settings_dir::set(headless_profile()?);
+            headless(&read_roots, &write_roots)?
+        }
     };
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     cadcraft_mcp::Server::new(backend).serve(stdin.lock(), stdout.lock())?;
     Ok(())
+}
+
+/// An explicit Aha-only override, or the same marked profile the desktop edition selected.
+/// A headless run does not create a desktop profile if none exists.
+fn headless_profile() -> Result<Option<PathBuf>> {
+    if let Some(dir) = std::env::var_os("AHA_DATUM_CONFIG_DIR") {
+        return Ok((!dir.to_str().is_some_and(|d| d.trim().is_empty())).then_some(dir.into()));
+    }
+    let id = if env!("AHA_CLI_CHANNEL") == "nightly" { publication::NIGHTLY } else { publication::STABLE };
+    let Some(path) = publication::platform(id).filter(|p| p.exists()) else { return Ok(None) };
+    publication::select(&path, id, false).map_err(|cause| CliError::Usage(cause.reason().into()))?;
+    Ok(Some(path))
 }
 
 /// A headless session held to the roots given, if any.

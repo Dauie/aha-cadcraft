@@ -133,7 +133,7 @@ where
     match &cli.command {
         Command::Convert(a) => a.settings.apply(),
         Command::Run(a) => a.settings.apply(),
-        Command::Mcp(a) => a.settings.apply_fonts(), // No desktop or caller-selected settings for MCP.
+        Command::Mcp(a) => a.settings.apply_fonts(), // MCP chooses only its own profile, below.
         Command::Sample(a) => a.settings.apply(),
         Command::Info(_) | Command::Commands(_) | Command::Perf(_) | Command::Roundtrip(_) => {}
     }
@@ -641,10 +641,9 @@ fn studio_inherited(explicit_mcp: bool) -> bool {
     ["CADCRAFT", "AHA_DATUM", "AHA_DATUM_NIGHTLY"].iter().any(|prefix| {
         ["CONTROL_PORT", "CONTROL_TOKEN", "CONTROL_TOKEN_FILE", "PROFILE_DIR", "PROFILE_ROOT", "CONFIG_DIR",
          "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| {
-            std::env::var_os(format!("{prefix}_{suffix}")).is_some_and(|value| {
-                // The original CLI's blank config setting meant no settings, not inherited authority.
-                !(explicit_mcp && *prefix == "CADCRAFT" && *suffix == "CONFIG_DIR" && value.is_empty())
-            })
+            // MCP ignores the upstream config variable and handles Datum's own profile choice itself.
+            !(explicit_mcp && *suffix == "CONFIG_DIR" && matches!(*prefix, "CADCRAFT" | "AHA_DATUM"))
+                && std::env::var_os(format!("{prefix}_{suffix}")).is_some()
         })
     })
 }
