@@ -40,6 +40,14 @@ mod web {
     /// and the document title last written to the page.
     struct Shell(CadApp, crate::upload::Inbox, Option<crate::host::Bridge>, Option<web_sys::MediaQueryList>, Option<String>);
 
+    impl Shell {
+        fn update_leave_warning(&self) {
+            if self.2.is_none() {
+                craft_quit::web::hold_leave(self.0.session.docs.iter().any(|d| d.is_dirty() || d.block_unsaved()));
+            }
+        }
+    }
+
     impl eframe::App for Shell {
         /// Runs one frame: takes in files dropped on or picked for the page, drains the background
         /// uploads, follows the browser's reduced-motion setting, runs the app, writes the browser
@@ -60,11 +68,9 @@ mod web {
             // (including a hidden tab's) is idempotent and keeps the parent's guard current.
             if let Some(bridge) = &self.2 {
                 bridge.report_dirty(&self.0);
-            } else {
-                // Closing or reloading the tab asks first while a drawing or an edited block is unsaved.
-                craft_quit::web::hold_leave(self.0.session.docs.iter().any(|d| d.is_dirty() || d.block_unsaved()));
             }
             self.0.close_path(ctx);
+            self.update_leave_warning();
         }
         /// Forward raw input to the web `CadApp` and hand the frame's root values to the UI runtime.
         fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
@@ -95,6 +101,8 @@ mod web {
             report_open_error(&mut self.0, self.2.as_ref());
             crate::file_providers::publish(&self.0.file_providers);
             crate::aha_handoff::after_editor(ui);
+            // Visible drawing and Block Editor edits can change the leave decision after logic.
+            self.update_leave_warning();
         }
     }
 
