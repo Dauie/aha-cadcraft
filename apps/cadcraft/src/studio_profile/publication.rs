@@ -210,7 +210,7 @@ mod unix {
         fn search_only_ancestors_do_not_relax_parent_or_link_policy() -> Result<(), Failure> {
             use std::os::unix::fs::{PermissionsExt, symlink};
             use std::fs::{Permissions, remove_dir, remove_file, set_permissions};
-            let app = super::super::super::STABLE;
+            let app = super::super::STABLE;
             let outer = std::env::temp_dir().canonicalize().map_err(|_| Failure::Parent)?
                 .join(format!("{app}-traversal-{}", std::process::id()));
             let parent = outer.join("settings");
@@ -238,7 +238,7 @@ mod unix {
         // both starters saw absence, both finished, then one publishes and the other loses.
         #[test]
         fn first_launch_is_complete_or_absent() -> Result<(), Failure> {
-            let app = super::super::super::STABLE;
+            let app = super::super::STABLE;
             let base = std::env::temp_dir().canonicalize().map_err(|_| Failure::Parent)?
                 .join(format!("{app}-publication-{}", std::process::id()));
             std::fs::DirBuilder::new().mode(0o700).create(&base).map_err(|_| Failure::Parent)?;
