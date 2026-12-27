@@ -401,6 +401,10 @@ pub struct CadApp {
     pub framework_dialogs: craft_ui::dialog::DialogHost,
     /// One synthetic batch has been put into `RawInput` and is waiting for a real `App::ui` call.
     pub(crate) synthetic_injected: bool,
+    /// The exact suffix this hook appended, including events forwarded from a floating panel.
+    raw_injected: Option<(usize, Vec<egui::Event>)>,
+    /// The modifier restoration this hook prepended, separate from the injected suffix.
+    raw_modifier_restore: Option<egui::Modifiers>,
     /// The agent folders in force while input an agent queued (`ui.click`, `ui.key`, `ui.text`…)
     /// waits for the frames that handle it, or a LISP routine it started runs on in later slices,
     /// so what they do is held to them as the request itself was ([`CadApp::guarded_ui`]).
@@ -550,6 +554,8 @@ impl CadApp {
             framework_host: framework::host(),
             framework_dialogs: craft_ui::dialog::DialogHost::default(),
             synthetic_injected: false,
+            raw_injected: None,
+            raw_modifier_restore: None,
             agent_input_roots: None,
             ui_frames: 0,
             #[cfg(not(target_arch = "wasm32"))]
@@ -1352,11 +1358,24 @@ impl CadApp {
     /// the buffer is never injected again; the next batch waits for a real `ui` pass to consume
     /// the previous one.
     pub fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        // Fast typing: keys that open, close or leave something each get a frame of their own.
+        // A hidden tick can return the hook-mutated buffer without running a pass. Take our
+        // events out at their recorded positions so the shared pacer only sees host input.
+        let mut replay = Vec::new();
+        if let Some((at, events)) = self.raw_injected.take() {
+            let range = at..at.saturating_add(events.len());
+            if raw.events.get(range.clone()) == Some(events.as_slice()) {
+                replay.extend(raw.events.drain(range));
+            }
+        }
+        let restored = self.raw_modifier_restore.take().filter(|modifiers| {
+            raw.events.first() == Some(&egui::Event::ModifiersChanged(*modifiers))
+        });
+        if restored.is_some() {
+            raw.events.remove(0);
+        }
         self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
         capture::note_raw_geometry(self, ctx, raw);
-        // The forwarded window's modifiers hold for the frame its keys go in (Shift+Copy is
-        // COPYBASE); the next frame puts the main window's back, before its own changes.
+
         if !self.forwarded.is_empty() {
             // A modifier the main window changed meanwhile is the one to put back.
             if let Some(own) = raw.events.iter().rev().find_map(|event| match event {
@@ -1365,13 +1384,31 @@ impl CadApp {
             }) {
                 self.restore_modifiers = Some(own);
             }
+        }
+        // Forwarded modifiers still belong to their pending events. Restore the main window's
+        // modifiers on the next frame that could use them, not on the next hidden hook.
+        let restore = restored.or_else(|| {
+            if self.forwarded.is_empty() && replay.is_empty() { self.restore_modifiers.take() } else { None }
+        });
+        if let Some(modifiers) = restore {
+            raw.events.insert(0, egui::Event::ModifiersChanged(modifiers));
+            self.raw_modifier_restore = Some(modifiers);
+        }
+        let at = raw.events.len();
+        raw.events.extend(replay);
+        if !self.forwarded.is_empty() {
             if let Some(modifiers) = self.forwarded_modifiers.take() {
                 raw.events.push(egui::Event::ModifiersChanged(modifiers));
             }
             raw.events.append(&mut self.forwarded);
-        } else if let Some(modifiers) = self.restore_modifiers.take() {
-            raw.events.insert(0, egui::Event::ModifiersChanged(modifiers));
         }
+        self.inject_synthetic_batch(raw);
+        if raw.events.len() > at {
+            self.raw_injected = Some((at, raw.events[at..].to_vec()));
+        }
+    }
+
+    fn inject_synthetic_batch(&mut self, raw: &mut egui::RawInput) {
         if self.synthetic_injected || self.synthetic.is_empty() {
             return;
         }
@@ -1414,6 +1451,8 @@ impl CadApp {
         if first_pass {
             // The batch reached an actual Ui callback; a discarded pass still consumed it.
             self.synthetic_injected = false;
+            self.raw_injected = None;
+            self.raw_modifier_restore = None;
         }
         // `will_rerun` is false on the settled (final) pass of a frame, whether the frame is
         // single-pass or the second pass after a layout discard; a pass that will run again is skipped.
@@ -1853,6 +1892,60 @@ mod tests {
         let mut third = egui::RawInput::default();
         a.raw_input_hook(&ctx, &mut third);
         assert!(third.events.iter().any(|event| matches!(event, egui::Event::Key { key: egui::Key::B, .. })));
+    }
+
+    #[test]
+    fn retained_hidden_input_keeps_forwarded_and_synthetic_events_out_of_the_pacer() {
+        use egui::{Event, Key, Modifiers, RawInput, ViewportId};
+
+        let mut a = app();
+        let ctx = egui::Context::default();
+        crate::framework::install_headless(&ctx);
+        let forwarded = Event::Text("panel input".into());
+        let key = |pressed| Event::Key { key: Key::Tab, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        a.forward_native_input(&ctx, vec![forwarded.clone()], Some(Modifiers::SHIFT));
+        a.synthetic.extend([key(true), key(false)]);
+        let hidden = || {
+            let mut raw = RawInput::default();
+            raw.viewports.entry(ViewportId::ROOT).or_default().minimized = Some(true);
+            raw
+        };
+        let old_host = Event::PointerMoved(egui::pos2(30.0, 50.0));
+        let mut retained = hidden();
+        retained.events.push(old_host.clone());
+        a.raw_input_hook(&ctx, &mut retained);
+        let first = vec![old_host, Event::ModifiersChanged(Modifiers::SHIFT), forwarded, key(true), key(false)];
+        assert_eq!(retained.events, first);
+        let _ = ctx.run_logic(&retained, |ctx| a.logic(ctx));
+
+        // The host prepends the previous hook's buffer to newly gathered input, not an empty raw.
+        let mut new_input = hidden();
+        let new_host = Event::Text("new host input".into());
+        new_input.events.push(new_host.clone());
+        retained.append(new_input);
+        a.raw_input_hook(&ctx, &mut retained);
+        assert_eq!(retained.events, first, "the injected suffix still belongs to the first real pass");
+        assert!(a.synthetic_injected);
+        assert_eq!(a.restore_modifiers, Some(Modifiers::NONE), "do not restore ahead of retained forwarded keys");
+        let _ = ctx.run_logic(&retained, |ctx| a.logic(ctx));
+
+        let mut shown = RawInput::default();
+        shown.viewports.entry(ViewportId::ROOT).or_default().minimized = Some(false);
+        retained.append(shown);
+        a.raw_input_hook(&ctx, &mut retained);
+        assert_eq!(retained.events, first);
+        let mut out = ctx.run_ui(retained, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+        });
+        out.textures_delta.clear();
+        assert!(!a.synthetic_injected);
+
+        // A real pass acknowledged the suffix: nothing is re-injected, and the host gets both
+        // its modifier restore and the text collected while that first pass was pending.
+        let mut next = RawInput::default();
+        a.raw_input_hook(&ctx, &mut next);
+        assert_eq!(next.events, [Event::ModifiersChanged(Modifiers::NONE), new_host]);
     }
 
     /// Input an agent queues in the window (`ui.text`, `ui.key`, `ui.click`) is handled frames later,
