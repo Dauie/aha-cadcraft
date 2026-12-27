@@ -2,7 +2,7 @@
 //!
 //! Usage: `cadcraft [--control <port>] [--defaults <file>] [--sample] [--new-window] [files…]` (`cadcraft --help` lists the rest; see [`launch_args`])
 //!
-//! `--control <port>` (or `CADCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control server:
+//! An explicit Stable `--control <port>` starts a localhost JSON-lines control server:
 //! `{"id":1,"method":"cmdline.input","params":{"text":"circle 0,0 5"}}` → `{"id":1,"ok":true,…}`.
 //! See `cadcraft_ui_egui::control` for the methods.
 //!
@@ -19,6 +19,7 @@ mod apple_events;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
+mod control_server;
 mod desktop_theme;
 mod env;
 #[cfg(any(target_os = "windows", test))]
@@ -603,7 +604,15 @@ fn main() -> eframe::Result {
     let launch = launch_args::parse(launch_args::command(), arguments).unwrap_or_else(|e| e.exit());
     let vars = env::Env::read();
     let (control_port, sample, files, defaults) = (launch.control, launch.sample, launch.files, launch.defaults);
-    if control_port.is_some() { std::process::exit(2); }
+    // Nightly keeps its original isolation from the Stable control server.
+    let control_port = if is_nightly() {
+        if control_port.is_some() {
+            eprintln!("Aha Datum Nightly: the control server is off in this channel; the option is ignored");
+        }
+        None
+    } else {
+        control_port
+    };
     // The log file lives under the settings directory; opened after the arguments, so `--version`
     // leaves no file behind. Records logged until now are written to it first.
     if let Some(logger) = logger {
@@ -813,7 +822,11 @@ fn main() -> eframe::Result {
             }
             // On the GPU with the window's stencil buffer, or on the CPU when the GPU refuses the canvas.
             started.install(&mut app, cc.wgpu_render_state.as_ref());
-            app.agents = Default::default(); // No consent switch, link, or exposed port.
+            // Only an explicit start option opens this server. Do not watch the original launcher's consent.
+            if let Some(port) = control_port {
+                let rx = control_server::start(port, cc.egui_ctx.clone());
+                app = app.with_control(rx);
+            }
             if sample {
                 let _ = app.run("ui.sample", serde_json::json!({}));
             }

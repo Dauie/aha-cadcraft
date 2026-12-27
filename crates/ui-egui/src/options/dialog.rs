@@ -12,13 +12,14 @@ use crate::animation::AnimationPref;
 use crate::theme::{ThemePref, Tokens};
 
 /// The tabs: (id in the dialog name, label).
-pub(super) const TABS: [(&str, &str); 7] = [
+pub(super) const TABS: &[(&str, &str)] = &[
     ("display", "Display"),
     ("files", "Open and Save"),
     ("drafting", "Drafting"),
     ("selection", "Selection"),
     ("preferences", "User Preferences"),
     ("profiles", "Profiles"),
+    #[cfg(not(target_arch = "wasm32"))]
     ("agents", "AI Agents"),
 ];
 
@@ -43,7 +44,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
         .show(ctx, |ui| {
             ui.set_width(WIDTH);
             ui.horizontal_wrapped(|ui| {
-                for (id, label) in TABS {
+                for &(id, label) in TABS {
                     if ui.selectable_label(tab == id, crate::i18n::t(label)).clicked() {
                         next_tab = Some(id);
                     }
@@ -58,6 +59,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
                 "selection" => selection(app, ui, &mut changes),
                 "preferences" => preferences(app, ui, &mut changes),
                 "profiles" => profiles(app, ui, &mut changes),
+                #[cfg(not(target_arch = "wasm32"))]
                 "agents" => agents(app, ui),
                 _ => display(app, ui, &mut changes),
             }
@@ -95,14 +97,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
 fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
     use craft_ui::patterns::preferences::SettingsDraft;
     if !app.agents.mcp_flag() {
-        // CADCraft had no agent consent of its own before the launcher's switch, so without the
-        // flag there is nothing to set here.
-        hint(
-            ui,
-            crate::tl!(
-                "AI apps reach the open Aha Datum window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with Aha Datum without a window."
-            ),
-        );
+        hint(ui, crate::tl!("The command-line tool can run an assistant session without opening a window."));
         return;
     }
     app.agents.page_shown(ui.ctx().cumulative_frame_nr());
@@ -123,12 +118,6 @@ fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
         log::warn!("{e}");
         app.session.echo(e);
     }
-}
-
-/// The browser build has no connection for agents.
-#[cfg(target_arch = "wasm32")]
-fn agents(_: &mut CadApp, ui: &mut egui::Ui) {
-    hint(ui, crate::tl!("AI apps work with the desktop app; the web version has no connection for them."));
 }
 
 /// The section of the Agents page's draft that holds the agent settings.

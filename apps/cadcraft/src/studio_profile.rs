@@ -35,7 +35,7 @@ fn refuse(reason: &'static str) -> ! {
 fn reserved(arg: &OsStr) -> bool {
     let text = arg.to_string_lossy();
     let key = text.split('=').next().unwrap_or_default();
-    matches!(key, "--profile-root" | "--launch-profile" | "--control" | "--connect" | "--mcp" | "--portable")
+    matches!(key, "--profile-root" | "--launch-profile" | "--connect" | "--mcp" | "--portable")
         || key.starts_with("--control-") || key.starts_with("--automation-")
 }
 
@@ -48,13 +48,13 @@ fn inherited(present: impl Fn(&str) -> bool) -> bool {
     })
 }
 
-/// None of these options can grant control. Reject them even if the UI would normally ignore them.
+/// Reject inherited control and alternative profile selection; an explicit `--control` is a launch option.
 pub(crate) fn guard() {
     if std::env::var_os("FLATPAK_ID").is_some() {
         refuse("Flatpak profiles are not supported in this edition. No desktop settings were imported.");
     }
     if std::env::args_os().skip(1).take_while(|a| a != "--").any(|a| reserved(&a)) {
-        refuse("Remove the launcher, portable, control or profile arguments. This edition selects its own settings.");
+        refuse("Remove the launcher, portable or profile arguments and any unsupported automation options. This edition selects its own settings.");
     }
     if inherited(|key| std::env::var_os(key).is_some()) {
         refuse("Unset inherited control, configuration or profile variables before opening this edition.");
@@ -116,10 +116,12 @@ mod tests {
     use super::*;
     #[test]
     fn no_external_profile_or_control_authority() {
-        for arg in ["--control", "--control-token-file=x", "--profile-root=x", "--launch-profile", "--automation-read-root", "--portable"] {
+        for arg in ["--control-token-file=x", "--profile-root=x", "--launch-profile", "--automation-read-root", "--portable"] {
             assert!(reserved(OsStr::new(arg)));
         }
-        assert!(!reserved(OsStr::new("drawing.ext")));
+        for arg in ["--control", "--control=9111", "drawing.ext"] {
+            assert!(!reserved(OsStr::new(arg)));
+        }
         for key in ["CADCRAFT_CONFIG_DIR", "CADCRAFT_PROFILE_DIR", "CADCRAFT_CONTROL_TOKEN", "AHA_DATUM_CONTROL_PORT", "AHA_DATUM_NIGHTLY_CONTROL_TOKEN_FILE"] {
             assert!(inherited(|k| k == key));
         }

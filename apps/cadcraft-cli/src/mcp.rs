@@ -1,42 +1,30 @@
-use std::path::{Path, PathBuf};
-
 use super::args::{McpArgs, McpTarget};
 use super::error::{CliError, Result};
+use super::output::Streams;
 
-/// Serve MCP on stdin and stdout: plain `mcp` against the open window while the ArtCraft Launcher
-/// lets agents use CADCraft, otherwise (and with `--headless`) a headless session held to any roots
-/// given; `--connect` against an app's `--control` port.
-pub(crate) fn mcp(a: &McpArgs) -> Result {
+/// No launcher consent is consulted. Only a named `--connect` endpoint can reach a window.
+pub(crate) fn mcp(a: &McpArgs, io: &mut Streams<'_>) -> Result {
+    if a.settings.settings_dir().is_some() {
+        return Err(CliError::Usage("Aha Datum MCP does not accept a settings folder override".into()));
+    }
     let backend: Box<dyn cadcraft_mcp::Backend> = match a.target() {
         McpTarget::Connect { addr, lazy, launch } => {
+            if launch && env!("AHA_CLI_CHANNEL") == "nightly" {
+                return Err(CliError::Usage("The Nightly CLI cannot launch the Stable control server".into()));
+            }
             let remote = if lazy {
                 cadcraft_mcp::Remote::lazy(&addr, launch)
             } else {
                 cadcraft_mcp::Remote::connect(&addr).map_err(|source| CliError::McpConnect { addr, source })?
             };
             // Once the bridge serves: a failed start says only why it failed.
-            eprintln!(
-                "cadcraft-cli: `mcp --connect` is deprecated and goes in a later release; plain `cadcraft-cli mcp` finds the open CADCraft window while ArtCraft Launcher › Settings › AI agents lets agents use it"
-            );
+            io.errln(format_args!(
+                "{}: `mcp --connect` is deprecated upstream; Aha Datum does not discover open windows automatically",
+                env!("AHA_CLI_COMMAND")
+            ));
             Box::new(remote)
         }
-        McpTarget::Live { read_roots, write_roots, when_closed } => {
-            match config_dir(a.settings.config_dir.as_deref()).filter(|_| cadcraft_mcp::live::mcp_flag()) {
-                Some(dir) => {
-                    // Roots that can't be opened stop the server now, as they do headless.
-                    headless(&read_roots, &write_roots)?;
-                    let mut cfg = cadcraft_mcp::LiveConfig::new(dir);
-                    cfg.when_closed = when_closed;
-                    cfg.read_roots = read_roots.into_iter().map(PathBuf::from).collect();
-                    cfg.write_roots = write_roots.into_iter().map(PathBuf::from).collect();
-                    cfg.launch = std::env::current_exe().ok().and_then(|cli| cadcraft_mcp::live::launcher(&cli));
-                    Box::new(cadcraft_mcp::Live::new(cfg))
-                }
-                // Without the suite's flag (or a settings folder) agents work without a window, as before.
-                None => headless(&read_roots, &write_roots)?,
-            }
-        }
-        McpTarget::Headless { read_roots, write_roots } => headless(&read_roots, &write_roots)?,
+        McpTarget::Live { read_roots, write_roots, .. } | McpTarget::Headless { read_roots, write_roots } => headless(&read_roots, &write_roots)?,
     };
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
@@ -50,46 +38,20 @@ fn headless(read_roots: &[String], write_roots: &[String]) -> Result<Box<dyn cad
     Ok(Box::new(cadcraft_mcp::Headless::default().with_automation_roots(roots)))
 }
 
-/// The app's settings folder, where it publishes the agent connection: `--config-dir` or
-/// `CADCRAFT_CONFIG_DIR` (`given`; blank: none), else a portable copy's `CADCraftData` beside the
-/// CLI, else the platform's, as the app resolves it.
-fn config_dir(given: Option<&Path>) -> Option<PathBuf> {
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-    config_dir_from(given, exe_dir.as_deref(), |k| std::env::var_os(k))
-}
-
-/// [`config_dir`] with the CLI in `exe_dir` and `var` looking the platform's variables up.
-fn config_dir_from(given: Option<&Path>, exe_dir: Option<&Path>, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
-    match given {
-        Some(dir) if dir.to_str().is_some_and(|d| d.trim().is_empty()) => None,
-        Some(dir) => Some(dir.to_path_buf()),
-        None => match exe_dir.filter(|d| d.join("portable.txt").is_file()) {
-            Some(exe) => Some(exe.join("CADCraftData")),
-            None => cadcraft_engine::settings_dir::platform(var),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::OsString;
+    use crate::args::{Command, parse};
 
-    /// The CLI looks for the connection where the app publishes it: `--config-dir` (or its
-    /// variable), a portable copy's folder beside it, or the platform's.
     #[test]
-    fn the_settings_folder_is_the_apps() {
-        let exe = std::env::temp_dir().join(format!("cadcraft-cli-portable-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&exe);
-        std::fs::create_dir_all(&exe).unwrap();
-        let none = |_: &str| None::<OsString>;
-        let given = Path::new("/private/cc");
-        assert_eq!(config_dir_from(Some(given), Some(&exe), none), Some(given.to_path_buf()));
-        assert_eq!(config_dir_from(Some(Path::new(" ")), Some(&exe), none), None);
-        assert_eq!(config_dir_from(None, Some(&exe), none), cadcraft_engine::settings_dir::platform(none));
-        std::fs::write(exe.join("portable.txt"), b"").unwrap();
-        assert_eq!(config_dir_from(None, Some(&exe), none), Some(exe.join("CADCraftData")));
-        assert_eq!(config_dir_from(Some(given), Some(&exe), none), Some(given.to_path_buf()), "the folder given wins");
-        std::fs::remove_dir_all(exe).unwrap();
+    fn mcp_refuses_a_settings_folder_override_before_serving() {
+        for target in [&[][..], &["--headless"], &["--connect", "127.0.0.1:7979"]] {
+            let argv: Vec<_> = ["mcp", "--config-dir", "CADCraftData"].into_iter().chain(target.iter().copied()).map(Into::into).collect();
+            let Command::Mcp(args) = parse(&argv).unwrap().command else { panic!("not MCP") };
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let result = mcp(&args, &mut Streams::new(&mut out, &mut err));
+            assert!(matches!(result, Err(CliError::Usage(ref message)) if message.contains("settings folder override")));
+            assert!(out.is_empty());
+        }
     }
 }

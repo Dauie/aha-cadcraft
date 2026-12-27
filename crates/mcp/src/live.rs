@@ -27,13 +27,13 @@ pub use craft_control::agents::{LAUNCH_TIMEOUT, LaunchFn, WhenAppClosed, mcp_fla
 
 use crate::backend::{Backend, Headless, Remote};
 
-/// The id the ArtCraft Launcher's app list names CADCraft by (its catalog id).
-pub const LAUNCHER_APP_ID: &str = "cadcraft";
+/// No Aha launcher supplies consent. Never match the upstream CADCraft catalog id.
+pub const LAUNCHER_APP_ID: &str = "com.ahaos.studio.datum.disabled";
 /// The app's name in the lookup's messages and in its default agent folder,
 /// `Documents/ArtCraft/Agents/CADCraft`.
 pub const APP_NAME: &str = "CADCraft";
 /// The desktop app's file name beside the CLI (without `.exe`).
-const APP_EXE: &str = "cadcraft";
+const APP_EXE: &str = "aha-datum";
 
 /// Whether agents may use the open window now: with the suite's `AI-MCP` flag, the ArtCraft
 /// Launcher's switch. CADCraft had no agent consent of its own before the switch (`--control` is a

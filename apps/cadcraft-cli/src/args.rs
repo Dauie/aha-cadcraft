@@ -86,7 +86,6 @@ pub(crate) enum Command {
     Convert(ConvertArgs),
     Run(RunArgs),
     Commands(CommandsArgs),
-    #[command(hide = true)]
     Mcp(McpArgs),
     Perf(PerfArgs),
     Sample(SampleArgs),
@@ -147,13 +146,17 @@ impl Settings {
     /// `--config-dir` is no settings folder.
     pub(crate) fn apply(&self) {
         cadcraft_engine::settings_dir::set(self.settings_dir());
+        self.apply_fonts();
+    }
+
+    pub(crate) fn apply_fonts(&self) {
         cadcraft_engine::fonts::ttf::set_font_alt(self.fontalt.as_deref().unwrap_or(""));
         cadcraft_engine::fonts::ttf::set_fallback_fonts(self.fontfallback.as_deref().unwrap_or(""));
     }
 
     /// The settings folder `--config-dir` names; `None` without the flag, or when it is empty or
     /// blank. Never the platform's: that is the folder of an installed CADCraft.
-    fn settings_dir(&self) -> Option<PathBuf> {
+    pub(crate) fn settings_dir(&self) -> Option<PathBuf> {
         self.config_dir.clone().filter(|dir| !dir.to_str().is_some_and(|d| d.trim().is_empty()))
     }
 }
@@ -300,21 +303,16 @@ pub(crate) struct CommandsArgs {
     pub(crate) compact: bool,
 }
 
-/// Run the MCP server on stdio: the open CADCraft window while ArtCraft Launcher › Settings › AI
-/// agents lets agents use it, otherwise a headless drawing session
+/// Run the MCP server on stdio: a headless drawing session, or an explicitly selected Aha Datum window
 #[derive(Args)]
 pub(crate) struct McpArgs {
-    /// Deprecated: plain `mcp` finds the open window by itself while the ArtCraft Launcher lets
-    /// agents use CADCraft. Bridges to the app's --control port (e.g. 127.0.0.1:7979); goes in a
-    /// later release
+    /// Bridge to an Aha Datum window opened with --control (e.g. 127.0.0.1:7979)
     #[arg(long, value_name = "HOST:PORT", value_parser = connect_addr)]
     pub(crate) connect: Option<String>,
-    /// Never the open window: a headless drawing session, also while the ArtCraft Launcher lets
-    /// agents use CADCraft
+    /// Use a headless drawing session (also the default)
     #[arg(long, conflicts_with = "connect")]
     pub(crate) headless: bool,
-    /// While agents may use CADCraft but it is closed: `launch` (open it and wait), `headless`
-    /// (work without a window) or `error`. Default: Options › AI Agents › When CADCraft is closed
+    /// Accepted for script compatibility; without an explicit connection Aha Datum works headless
     #[arg(long, value_name = "CHOICE", value_parser = when_closed, conflicts_with_all = ["connect", "headless"])]
     pub(crate) when_closed: Option<WhenAppClosed>,
     /// Reach the app at the first call instead of at startup, so the server can start before the

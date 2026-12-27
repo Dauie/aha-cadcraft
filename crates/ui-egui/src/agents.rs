@@ -140,7 +140,8 @@ impl Agents {
 
     /// Whether the launcher's switch lets agents use CADCraft now.
     pub fn allowed(&self) -> bool {
-        false // No inherited consent, even if a link is supplied by a different caller.
+        // The host must supply a switch. Aha Datum's executable does not install one.
+        self.switch.as_ref().is_some_and(|switch| switch.allows(false))
     }
 
     /// The agent settings of Options › AI Agents.

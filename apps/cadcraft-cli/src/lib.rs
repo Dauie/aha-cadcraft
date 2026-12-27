@@ -13,6 +13,7 @@ mod commands;
 mod convert;
 mod error;
 mod info;
+mod mcp;
 mod output;
 mod perf;
 mod roundtrip;
@@ -27,6 +28,7 @@ use commands::commands;
 use convert::convert;
 use error::{CliError, Result};
 use info::info;
+use mcp::mcp;
 use output::Streams;
 #[cfg(test)]
 use output::{export_window, model_views, write_atomic};
@@ -90,13 +92,6 @@ pub fn command() -> clap::Command {
     args::Cli::command()
 }
 
-/// Commands for agents and other programs, which this edition leaves out: refused before parsing, so
-/// that `help mcp` or `mcp --help` cannot describe them either.
-fn remote_command(args: &[OsString]) -> bool {
-    let named = |arg: Option<&OsString>| arg.is_some_and(|a| a == "mcp");
-    named(args.first()) || (args.first().is_some_and(|a| a == "help") && named(args.get(1)))
-}
-
 /// Run the CLI on its arguments (without the program name). Returns the process exit code (0 ok,
 /// 1 failure, 2 usage). clap reads the arguments as they are: a value that is not valid Unicode
 /// is a usage error, never a panic as with `std::env::args()`.
@@ -111,12 +106,9 @@ where
     T: Into<OsString>,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    if studio_inherited() || args.iter().take_while(|a| a.as_os_str() != std::ffi::OsStr::new("--")).any(|a| studio_reserved(a)) {
-        let _ = writeln!(err, "Launcher, control and profile options are not supported in this edition.");
-        return 2;
-    }
-    if remote_command(&args) {
-        let _ = writeln!(err, "Remote and agent commands are unavailable in this Aha edition.");
+    let explicit_mcp = args.first().is_some_and(|a| a == "mcp");
+    if studio_inherited(explicit_mcp) || args.iter().take_while(|a| *a != "--").any(|a| studio_reserved(a, explicit_mcp)) {
+        let _ = writeln!(err, "Inherited launcher, control and profile options are not supported in this edition.");
         return 2;
     }
     // Help and `--version` (`help`, `-h`, `<subcommand> --help`, `-V`) come back as errors too,
@@ -135,14 +127,13 @@ where
         }
     };
     // The engine's hooks are set-once, so installing them on every call is harmless.
-    if matches!(&cli.command, Command::Mcp(_)) { let _ = writeln!(err, "Remote and agent commands are unavailable in this Aha edition."); return 2; }
     install_io();
     // Clear any folder left by an earlier run in this process.
     cadcraft_engine::settings_dir::set(None);
     match &cli.command {
         Command::Convert(a) => a.settings.apply(),
         Command::Run(a) => a.settings.apply(),
-        Command::Mcp(_) => return 2,
+        Command::Mcp(a) => a.settings.apply_fonts(), // No desktop or caller-selected settings for MCP.
         Command::Sample(a) => a.settings.apply(),
         Command::Info(_) | Command::Commands(_) | Command::Perf(_) | Command::Roundtrip(_) => {}
     }
@@ -152,7 +143,7 @@ where
         Command::Convert(a) => convert(a, &mut io),
         Command::Run(a) => run_cmds(a, &mut io),
         Command::Commands(a) => commands(a, &mut io),
-        Command::Mcp(_) => return 2,
+        Command::Mcp(a) => mcp(a, &mut io),
         Command::Perf(a) => perf(a.target.as_ref(), &mut io),
         Command::Sample(a) => sample(a, &mut io),
         Command::Roundtrip(a) => roundtrip(a, &mut io),
@@ -626,24 +617,34 @@ mod tests {
     }
 }
 
-fn studio_reserved(arg: &std::ffi::OsStr) -> bool {
+fn studio_reserved(arg: &std::ffi::OsStr, explicit_mcp: bool) -> bool {
     let text = arg.to_string_lossy();
     let key = text.split('=').next().unwrap_or_default();
-    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--connect" | "--bridge" | "--when-closed")
-        || key.starts_with("--control-") || key.starts_with("--automation-")
+    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--bridge") || key.starts_with("--control-")
+        || (!explicit_mcp && (matches!(key, "--connect" | "--when-closed") || key.starts_with("--automation-")))
 }
 
 #[test]
 fn studio_rejects_implicit_control_and_launcher_options() {
-    for flag in ["--control=9111", "--connect", "--launch-profile", "--profile-root=x", "--control-token-file=x", "--automation-read-root"] {
-        assert!(studio_reserved(std::ffi::OsStr::new(flag)));
+    for flag in ["--control=9111", "--launch-profile", "--profile-root=x", "--control-token-file=x"] {
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), false));
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), true));
     }
-    assert!(!studio_reserved(std::ffi::OsStr::new("--version")));
+    for flag in ["--connect", "--automation-read-root"] {
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), false));
+        assert!(!studio_reserved(std::ffi::OsStr::new(flag), true));
+    }
+    assert!(!studio_reserved(std::ffi::OsStr::new("--version"), false));
 }
 
-fn studio_inherited() -> bool {
+fn studio_inherited(explicit_mcp: bool) -> bool {
     ["CADCRAFT", "AHA_DATUM", "AHA_DATUM_NIGHTLY"].iter().any(|prefix| {
         ["CONTROL_PORT", "CONTROL_TOKEN", "CONTROL_TOKEN_FILE", "PROFILE_DIR", "PROFILE_ROOT", "CONFIG_DIR",
-         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| std::env::var_os(format!("{prefix}_{suffix}")).is_some())
+         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| {
+            std::env::var_os(format!("{prefix}_{suffix}")).is_some_and(|value| {
+                // The original CLI's blank config setting meant no settings, not inherited authority.
+                !(explicit_mcp && *prefix == "CADCRAFT" && *suffix == "CONFIG_DIR" && value.is_empty())
+            })
+        })
     })
 }

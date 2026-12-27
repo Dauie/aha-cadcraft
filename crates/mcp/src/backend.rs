@@ -209,7 +209,7 @@ impl Remote {
         Err(std::io::Error::new(
             std::io::ErrorKind::TimedOut,
             format!(
-                "CADCraft was opened but its control port {} did not answer; if it was already open without the port, quit it and try again",
+                "Aha Datum was opened but its control port {} did not answer; if it was already open without the port, quit it and try again",
                 self.addr
             ),
         ))
@@ -253,7 +253,7 @@ impl Remote {
             std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
                 format!(
-                    "the program listening at {addr} {why}, so nothing was sent to it; is CADCraft running with its control port under this account?"
+                    "the program listening at {addr} {why}, so nothing was sent to it; is Aha Datum running with its control port under this account?"
                 ),
             )
         };
@@ -392,19 +392,19 @@ fn not_open(addr: &str, e: std::io::Error) -> std::io::Error {
     std::io::Error::new(
         e.kind(),
         format!(
-            "CADCraft is not answering at {addr} ({e}). Open CADCraft with its control port (`--control PORT` or CADCRAFT_CONTROL_PORT), then try again"
+            "Aha Datum is not answering at {addr} ({e}). Open Aha Datum with its control port (`--control PORT`), then try again"
         ),
     )
 }
 
-/// Open the app with the control port of `addr` (macOS: `open -a CADCraft`).
+/// Open Aha Datum with the control port of `addr`, matching its Stable bundle id on macOS.
 fn launch_app(addr: &str) -> std::io::Result<()> {
     let port = addr.rsplit(':').next().filter(|p| p.parse::<u16>().is_ok()).ok_or_else(|| std::io::Error::other(format!("no port in {addr}")))?;
     if cfg!(target_os = "macos") {
-        let ok = std::process::Command::new("open").args(["-a", "CADCraft", "--args", "--control", port]).status()?.success();
-        if ok { Ok(()) } else { Err(std::io::Error::other("could not open CADCraft (is it in Applications?)")) }
+        let ok = std::process::Command::new("open").args(["-b", "com.ahaos.studio.datum", "--args", "--control", port]).status()?.success();
+        if ok { Ok(()) } else { Err(std::io::Error::other("could not open Aha Datum (is it in Applications?)")) }
     } else {
-        Err(std::io::Error::other(format!("CADCraft is not running; start it with `cadcraft --control {port}`")))
+        Err(std::io::Error::other(format!("Aha Datum is not running; start it with `aha-datum --control {port}`")))
     }
 }
 
@@ -551,7 +551,7 @@ impl Backend for Remote {
         if self.handshake.is_some() {
             format!("the open CADCraft window at {}", self.addr)
         } else {
-            format!("connected to CADCraft at {}", self.addr)
+            format!("connected to Aha Datum at {}", self.addr)
         }
     }
     /// The window's agent server holds requests to Options › AI Agents' folders; `--control` to none.
