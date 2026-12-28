@@ -8,10 +8,18 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 fn harness() -> Harness<'static, CadApp> {
+    harness_with_step(None)
+}
+
+fn harness_with_step(dt: Option<f32>) -> Harness<'static, CadApp> {
     let mut app = CadApp::new(Session::default(), Services::default());
     app.integrated_titlebar = true;
     app.ui.in_window_menu = false;
-    let mut h = Harness::builder().with_context_setup(cadcraft_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0)).build_ui_state(
+    let mut builder = Harness::builder().with_context_setup(cadcraft_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0));
+    if let Some(dt) = dt {
+        builder = builder.with_step_dt(dt);
+    }
+    let mut h = builder.build_ui_state(
         |ui, app: &mut CadApp| {
             ui.ctx().set_os(egui::os::OperatingSystem::Mac);
             app.logic(&ui.ctx().clone());
@@ -129,6 +137,39 @@ fn native_tab_return_and_end_reach_drawing_controls_without_waiting() {
     let panel = h.get_by_role_and_label(Role::TabPanel, "QuickCalc");
     let expression = panel.get_all_by_role(Role::TextInput).next().unwrap();
     assert_eq!(expression.value().as_deref(), Some("3+4"), "End places the caret at the end of the expression");
+}
+
+#[test]
+fn command_line_keeps_the_first_letters_after_a_held_click() {
+    for burst in [false, true] {
+        let mut h = harness_with_step(Some(1.0 / 60.0));
+        let at = h.state().cmd.ime_rect.expect("the command entry is visible").0.center();
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        // The browser gives down and up separate logic and UI passes. The button is held for
+        // about 100 ms of frame time, long enough that the press's opening wait has elapsed.
+        h.input_mut().events.extend([egui::Event::PointerMoved(at), button(true)]);
+        steps(&mut h, 1);
+        steps(&mut h, 6);
+        h.input_mut().events.push(button(false));
+        steps(&mut h, 1);
+        if !burst {
+            steps(&mut h, 3);
+        }
+        for (letter, key) in [("l", Key::L), ("i", Key::I), ("n", Key::N), ("e", Key::E)] {
+            h.input_mut().events.push(egui::Event::Text(letter.into()));
+            for pressed in [true, false] {
+                h.input_mut().events.push(egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers: Modifiers::NONE });
+            }
+            if !burst {
+                steps(&mut h, 2);
+            }
+        }
+        steps(&mut h, 4);
+        assert_eq!(h.state().cmd.buffer, "line", "all letters reach the command entry (burst: {burst})");
+        tap(&mut h, Key::Enter, Modifiers::NONE);
+        steps(&mut h, 3);
+        assert_eq!(running(&h), Some("line"), "the drawing still accepts the command as a tool");
+    }
 }
 
 #[test]
