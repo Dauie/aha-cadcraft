@@ -70,8 +70,12 @@ mod web {
             if let Some(outcome) = self.5.take() {
                 self.0.finish_browser_save(outcome);
             }
-            let bridge = self.2.as_ref();
-            self.1.drain(&mut self.0, |app| report_open_error(app, bridge));
+            // Opened files and drops may finish reading while the browser is still saving.
+            // Completion requests a frame, so leave those reads in the inbox until then.
+            if !self.0.browser_save_pending() {
+                let bridge = self.2.as_ref();
+                self.1.drain(&mut self.0, |app| report_open_error(app, bridge));
+            }
             self.0.system_animations = self.3.as_ref().map(|reduced| !reduced.matches());
             self.0.logic(ctx);
             report_open_error(&mut self.0, self.2.as_ref());

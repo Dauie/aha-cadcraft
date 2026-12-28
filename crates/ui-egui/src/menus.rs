@@ -205,12 +205,16 @@ fn route_ui_subsystems(app: &mut CadApp, id: &str, params: &Value) -> Option<Res
     None
 }
 
+fn recent_index(id: &str) -> Option<usize> {
+    id.strip_prefix(RECENT_ITEM)?.parse().ok()
+}
+
 fn run_recent_file_command(app: &mut CadApp, id: &str) -> Option<Result<Value, String>> {
     if id == RECENT_CLEAR {
         app.ui.recent_files.clear();
         return Some(Ok(Value::Null));
     }
-    if let Some(i) = id.strip_prefix(RECENT_ITEM).and_then(|n| n.parse::<usize>().ok()) {
+    if let Some(i) = recent_index(id) {
         let Some(path) = app.ui.recent_files.get(i).cloned() else { return Some(Err(format!("no recent file {i}"))) };
         app.open_path(std::path::Path::new(&path));
         return Some(Ok(Value::Null));
@@ -459,6 +463,15 @@ fn run_settings_and_close_command(app: &mut CadApp, id: &str, params: &Value) ->
 }
 
 fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
+    if app.browser_save_pending()
+        && (matches!(id, "ui.newtemplate" | "ui.open")
+            || matches!(cadcraft_engine::cmd::resolve_alias(id.trim_start_matches(['_', '.'])).as_str(), "new" | "open")
+            || recent_index(id).is_some())
+    {
+        let message = "Answer the Save dialog first.";
+        app.set_status(message);
+        return Some(Err(message.into()));
+    }
     if let Some(result) = route_ui_subsystems(app, id, params) {
         return Some(result);
     }
