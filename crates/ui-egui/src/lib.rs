@@ -21,6 +21,7 @@ pub mod canvas;
 pub mod capture;
 pub mod chrome;
 pub mod clipboard;
+pub mod browser_save;
 pub mod closing;
 pub mod cmdline;
 pub mod context_menu;
@@ -467,6 +468,7 @@ pub struct CadApp {
     pub wblock: wblock::State,
     /// A file dialog shown with [`Services::start_pick`]: its answer, and what to do with it.
     pending_pick: Option<PendingPick>,
+    browser_save: browser_save::BrowserSave,
     /// The Attribute Definition dialog ([`attdefdlg`]).
     pub attdef: attdefdlg::State,
 }
@@ -587,6 +589,7 @@ impl CadApp {
             bedit: bedit::State::default(),
             wblock: wblock::State::default(),
             pending_pick: None,
+            browser_save: browser_save::BrowserSave::default(),
             attdef: attdefdlg::State::default(),
         }
     }
@@ -749,6 +752,9 @@ impl CadApp {
 
     /// Run a command programmatically (or a UI command).
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        if self.browser_save_pending() && matches!(id, "close" | "closeall" | "revert") {
+            return Err("Answer the Save dialog first.".into());
+        }
         if self.file_providers.busy() && matches!(id, "close" | "closeall" | "revert") {
             return Err("finish or cancel the pending file provider operation before closing or reverting".into());
         }

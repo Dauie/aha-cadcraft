@@ -6,6 +6,7 @@ mod appload_dialog;
 mod attdef_dialog;
 mod attedit_dialog;
 mod block_description_palette;
+mod browser_save;
 mod chrome_geometry;
 mod clipboard_between_drawings;
 mod command_line_paste;

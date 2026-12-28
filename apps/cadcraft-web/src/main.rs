@@ -15,6 +15,10 @@ mod api;
 #[cfg(target_arch = "wasm32")]
 pub mod download;
 #[cfg(target_arch = "wasm32")]
+mod browser_save;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_write_queue;
+#[cfg(target_arch = "wasm32")]
 mod file_providers;
 #[cfg(target_arch = "wasm32")]
 mod fonts;
@@ -38,12 +42,19 @@ mod web {
     /// `prefers-reduced-motion` (it stays
     /// live, so View ▸ Accessibility ▸ Animation Effects ▸ Use System Setting follows a change),
     /// and the document title last written to the page.
-    struct Shell(CadApp, crate::upload::Inbox, Option<crate::host::Bridge>, Option<web_sys::MediaQueryList>, Option<String>);
+    struct Shell(
+        CadApp,
+        crate::upload::Inbox,
+        Option<crate::host::Bridge>,
+        Option<web_sys::MediaQueryList>,
+        Option<String>,
+        crate::browser_save::Completions,
+    );
 
     impl Shell {
         fn update_leave_warning(&self) {
             if self.2.is_none() {
-                craft_quit::web::hold_leave(self.0.session.docs.iter().any(|d| d.is_dirty() || d.block_unsaved()));
+                craft_quit::web::hold_leave(self.0.browser_save_pending() || self.0.session.docs.iter().any(|d| d.is_dirty()));
             }
         }
     }
@@ -56,6 +67,9 @@ mod web {
         fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
             // Background reads are consume-based and run on hidden ticks too. Dropped files are
             // input and are read from `ui` only.
+            if let Some(outcome) = self.5.take() {
+                self.0.finish_browser_save(outcome);
+            }
             let bridge = self.2.as_ref();
             self.1.drain(&mut self.0, |app| report_open_error(app, bridge));
             self.0.system_animations = self.3.as_ref().map(|reduced| !reduced.matches());
@@ -137,10 +151,9 @@ mod web {
         web_sys::window()?.document()?.get_element_by_id(CANVAS_ID).and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
     }
 
-    /// No file picker on the web: Save / Save As from the menu (and the close prompt) download the
-    /// drawing under its current name; `saveas {"path": "name.dxf"}` picks another name. There is
-    /// no file system either, so a dropped file is opened from its contents and APPLOAD says to
-    /// drop a `.lsp` file rather than asking for a name it cannot read.
+    /// Export dialogs and embedded delivery keep their suggested names. Standalone drawing saves
+    /// use the browser write queue. A dropped file is opened from its contents and APPLOAD asks
+    /// for a dropped `.lsp` rather than a name it cannot read.
     fn services() -> Services {
         Services { pick_save: Some(Box::new(|name: &str| Some(name.to_string()))), no_file_system: true, ..Services::default() }
     }
@@ -203,7 +216,10 @@ mod web {
                 bridge.install();
                 cadcraft_engine::cmd::file::set_deliver(crate::host::deliver);
             }
-            None => cadcraft_engine::cmd::file::set_deliver(crate::download::download),
+            None => {
+                cadcraft_engine::cmd::file::set_deliver(crate::download::download);
+                cadcraft_engine::cmd::file::keep_download_baseline();
+            }
         }
         let app_bridge = bridge.clone();
         wasm_bindgen_futures::spawn_local(async move {
@@ -225,6 +241,12 @@ mod web {
                         let session = if app_bridge.is_some() { Session::empty() } else { Session::new() };
                         let control = crate::api::install(cc.egui_ctx.clone());
                         let mut app = CadApp::new(session, services()).with_control(control);
+                        let saves = crate::browser_save::Completions::default();
+                        if app_bridge.is_none() {
+                            let done = saves.clone();
+                            let ctx = cc.egui_ctx.clone();
+                            app.set_browser_save(move |drawing| crate::browser_save::submit(drawing, done.clone(), ctx.clone()));
+                        }
                         // The provider capability is independent of the parent and same-document host modes.
                         // Avoid two hosts competing for the same Save command.
                         if app_bridge.is_none() {
@@ -269,7 +291,7 @@ mod web {
                             bridge.post_ready();
                         });
                         let reduced_motion = web_sys::window().and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten());
-                        Ok(Box::new(Shell(app, inbox, host, reduced_motion, None)))
+                        Ok(Box::new(Shell(app, inbox, host, reduced_motion, None, saves)))
                     }),
                 )
                 .await;

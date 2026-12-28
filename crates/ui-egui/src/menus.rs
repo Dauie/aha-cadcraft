@@ -429,11 +429,14 @@ fn user_qsave(app: &mut CadApp) -> Option<Result<Value, String>> {
     if app.file_providers.enabled() {
         return Some(crate::file_provider_app::save(app, false));
     }
-    if app.session.state().is_ok_and(|s| s.path.is_none()) {
-        return run_ui_command(app, "ui.saveas", &Value::Null);
-    }
     if app.hold_lossy_save() {
         return Some(Ok(Value::Null));
+    }
+    if let Some(result) = app.begin_browser_save(None) {
+        return Some(result);
+    }
+    if app.session.state().is_ok_and(|s| s.path.is_none()) {
+        return run_ui_command(app, "ui.saveas", &Value::Null);
     }
     let path = app.session.state().ok().and_then(|s| s.path.clone())?;
     app.hold_changed_save(&path, crate::save_changed::Save::Qsave).then_some(Ok(Value::Null))
@@ -528,6 +531,9 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
                 Ok(format) => format,
                 Err(e) => return Some(Err(e)),
             };
+            if let Some(result) = app.begin_browser_save(Some(format)) {
+                return Some(result);
+            }
             let name = format.suggested_name(title.as_deref());
             // Bound to this drawing: the answer saves it, not whichever drawing is active then.
             app.pick_then(Pick::Save(name), |app, p| {
@@ -541,6 +547,7 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
             .unwrap_or(Ok(Value::Null))
         }
         "qsave" if no_path => return user_qsave(app),
+        "save" if no_path && app.browser_save.submit.is_some() => return user_qsave(app),
         // EXPORTPDF from the menu or typed: ask where to save the PDF (PLOT and PRINT open the Plot
         // dialog, `managers::route`). JSON calls (scripts, control channel, MCP) always carry
         // params, never get here and never open a dialog.

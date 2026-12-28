@@ -108,7 +108,11 @@ impl CadApp {
                 let path = loss.path.clone();
                 self.save_loss_accepted = Some(loss);
                 // A file another program changed meanwhile is asked about next.
-                if !self.hold_changed_save(&path, crate::save_changed::Save::Qsave) {
+                if let Some(result) = self.begin_browser_save(None) {
+                    if let Err(error) = result {
+                        self.session.echo(error);
+                    }
+                } else if !self.hold_changed_save(&path, crate::save_changed::Save::Qsave) {
                     let _ = self.run("qsave", json!({}));
                 }
             }

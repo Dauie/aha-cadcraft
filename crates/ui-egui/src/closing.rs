@@ -34,6 +34,8 @@ pub struct Closing {
     queue: VecDeque<u64>,
     /// The drawing the prompt is asking about (always the front of `queue`).
     asking: Option<u64>,
+    /// This drawing was asked to save; only a confirmed write may continue the close.
+    browser_write: Option<u64>,
     /// Quit the app once the queue is done (the window was closed).
     quit: bool,
 }
@@ -68,6 +70,10 @@ impl CadApp {
     /// about each drawing first and quit once all are dealt with. Returns whether the close has to
     /// wait (the caller then cancels the window close).
     pub fn request_quit(&mut self) -> bool {
+        if self.browser_save_pending() {
+            self.set_status("Answer the Save dialog first.");
+            return true;
+        }
         if self.file_providers.busy() {
             self.set_status("Finish or cancel the pending file provider operation before quitting");
             return true;
@@ -77,7 +83,7 @@ impl CadApp {
         }
         if self.closing.is_none() {
             let uids = self.session.docs.iter().map(|d| d.uid).collect();
-            self.closing = Some(Closing { queue: uids, asking: None, quit: true });
+            self.closing = Some(Closing { queue: uids, asking: None, browser_write: None, quit: true });
             self.advance_close();
         }
         true
@@ -93,7 +99,7 @@ impl CadApp {
     pub fn answer_close(&mut self, choice: Choice) {
         let Some(uid) = self.closing.as_ref().and_then(|c| c.asking) else { return };
         // Its Save dialog is open (macOS): Save again or Don't Save would race it.
-        if choice != Choice::Cancel && self.pending_pick.as_ref().is_some_and(|p| p.for_close) {
+        if choice != Choice::Cancel && (self.browser_save_pending() || self.pending_pick.as_ref().is_some_and(|p| p.for_close)) {
             self.set_status("Answer the Save dialog first.");
             return;
         }
@@ -125,6 +131,12 @@ impl CadApp {
                 let r = if self.session.state().is_ok_and(|st| st.block_unsaved()) { self.run("bsave", json!({})) } else { Ok(Value::Null) };
                 let waiting = self.pending_pick.is_some();
                 let r = r.and_then(|_| self.run("qsave", Value::Null));
+                if self.browser_save_pending() {
+                    if let Some(closing) = &mut self.closing {
+                        closing.browser_write = Some(uid);
+                    }
+                    return;
+                }
                 // The Save dialog opened without waiting (macOS): closing goes on once it has
                 // saved; cancelling it leaves the prompt up.
                 // The dialog is bound to this drawing: if it is closed meanwhile, nothing is
@@ -148,6 +160,18 @@ impl CadApp {
                 }
                 self.close_after_save(uid, r);
             }
+        }
+    }
+
+    pub(crate) fn finish_browser_close(&mut self, uid: u64, written: bool) {
+        if !self.closing.as_ref().is_some_and(|c| c.browser_write == Some(uid)) {
+            return;
+        }
+        if written {
+            self.close_after_save(uid, Ok(Value::Null));
+        } else {
+            // The save already reported why it did not complete. Keep the drawing open.
+            self.closing = None;
         }
     }
 
@@ -175,6 +199,10 @@ impl CadApp {
     }
 
     fn begin_close(&mut self, uids: Vec<u64>) {
+        if self.browser_save_pending() {
+            self.set_status("Answer the Save dialog first.");
+            return;
+        }
         if self.file_providers.busy() {
             self.set_status("Finish or cancel the pending file provider operation before closing");
             return;
@@ -183,7 +211,7 @@ impl CadApp {
             // A prompt is already open; it has to be answered first.
             return;
         }
-        self.closing = Some(Closing { queue: uids.into(), asking: None, quit: false });
+        self.closing = Some(Closing { queue: uids.into(), asking: None, browser_write: None, quit: false });
         self.advance_close();
     }
 
