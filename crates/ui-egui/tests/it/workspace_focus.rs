@@ -140,6 +140,32 @@ fn native_tab_return_and_end_reach_drawing_controls_without_waiting() {
 }
 
 #[test]
+fn clipboard_and_selection_batches_reach_the_app_in_one_frame() {
+    use egui::{Event, PointerButton, RawInput};
+
+    let key = |pressed, modifiers| Event::Key { key: Key::ArrowRight, physical_key: Some(Key::ArrowRight), pressed, repeat: false, modifiers };
+    let at = egui::pos2(480.0, 240.0);
+    let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let clipboard = vec![
+        Event::Text("a".into()),
+        Event::ModifiersChanged(Modifiers::SHIFT),
+        key(true, Modifiers::SHIFT),
+        key(false, Modifiers::SHIFT),
+        Event::ModifiersChanged(Modifiers::NONE),
+        Event::Cut,
+    ];
+    let click_arrow = vec![Event::PointerMoved(at), button(true), button(false), key(true, Modifiers::NONE), key(false, Modifiers::NONE)];
+    for (case, events) in [("clipboard callback", clipboard), ("click and ArrowRight", click_arrow)] {
+        let ctx = egui::Context::default();
+        cadcraft_ui_egui::framework::install_headless(&ctx);
+        let mut app = CadApp::new(Session::default(), Services::default());
+        let mut raw = RawInput { events: events.clone(), ..Default::default() };
+        app.raw_input_hook(&ctx, &mut raw);
+        assert_eq!(raw.events, events, "{case}: the first frame gets every event in order");
+    }
+}
+
+#[test]
 fn command_line_keeps_the_first_letters_after_a_held_click() {
     for burst in [false, true] {
         let mut h = harness_with_step(Some(1.0 / 60.0));
