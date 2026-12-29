@@ -1379,7 +1379,13 @@ impl CadApp {
         if restored.is_some() {
             raw.events.remove(0);
         }
-        self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
+        if raw.events.iter().any(|event| matches!(event, egui::Event::Copy | egui::Event::Cut | egui::Event::Paste(_))) {
+            // Browser Copy/Cut write during the clipboard callback. Paste ownership in the
+            // web shell also belongs to this frame. Neither may wait behind a typing step.
+            self.keystrokes.hand_over_clipboard(ctx, raw);
+        } else {
+            self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
+        }
         capture::note_raw_geometry(self, ctx, raw);
 
         if !self.forwarded.is_empty() {
