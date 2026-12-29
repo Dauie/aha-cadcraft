@@ -49,13 +49,13 @@
 	A recovery copy of the drawing with unsaved changes was autosaved.	Automaticky sa uložila kópia výkresu na obnovenie vrátane neuložených zmien.
 	A recovery copy of the open drawing with unsaved changes was autosaved.	Automaticky sa uložila kópia otvoreného výkresu na obnovenie vrátane neuložených zmien.
 	A segment is too small for the tile capture precision.	Úsek je príliš malý vzhľadom na presnosť snímania dlaždice.
-	A shortcut you give wins over CADCraft's own. Changes apply at once and are kept for next time.	Vaša skratka má prednosť pred skratkou aplikácie CADCraft. Zmeny sa použijú okamžite a zostanú uložené aj nabudúce.
+	A shortcut you give wins over Aha Datum's own. Changes apply at once and are kept for next time.	Vaša skratka má prednosť pred skratkou aplikácie Aha Datum. Zmeny sa použijú okamžite a zostanú uložené aj nabudúce.
 	A variable name starts with a letter and has only letters, digits and _	Názov premennej sa začína písmenom a môže obsahovať iba písmená, číslice a znak _
 	ACIS File...	Súbor ACIS...
-	AI apps reach the open CADCraft window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with CADCraft without a window.	Aplikácie AI získajú prístup k otvorenému oknu CADCraft, keď bude v tomto počítači dostupná možnosť ArtCraft Launcher › Nastavenia › Agenti AI. Dovtedy pracujú s aplikáciou CADCraft bez okna.
+	AI apps reach the open Aha Datum window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with Aha Datum without a window.	Aplikácie AI získajú prístup k otvorenému oknu Aha Datum, keď bude v tomto počítači dostupná možnosť ArtCraft Launcher › Nastavenia › Agenti AI. Dovtedy pracujú s aplikáciou Aha Datum bez okna.
 	AI apps work with the desktop app; the web version has no connection for them.	Aplikácie AI spolupracujú s počítačovou aplikáciou. Webová verzia pre ne nemá pripojenie.
 	About	O aplikácii
-	About CADCraft	O aplikácii CADCraft
+	About Aha Datum	O aplikácii Aha Datum
 	Above	Nad
 	Above text	Nad textom
 	Absolute	Absolútne
@@ -78,7 +78,7 @@
 	Alias	Alias
 	Alias file: {file}	Súbor aliasov: {file}
 	Alias files (PGP)	Súbory aliasov (PGP)
-	Aliases are saved in your CADCraft profile and survive restarts.	Aliasy sa ukladajú do profilu CADCraft a zostanú dostupné aj po reštarte.
+	Aliases are saved in your Aha Datum profile and survive restarts.	Aliasy sa ukladajú do profilu Aha Datum a zostanú dostupné aj po reštarte.
 	Align	Zarovnať
 	Align Multileaders	Zarovnať viacnásobné odkazy
 	Align Text	Zarovnať text
@@ -168,7 +168,7 @@
 	Axis, End	Os, koniec
 	B	B
 	Back	Späť
-	Back to CADCraft's shortcut	Obnoviť skratku aplikácie CADCraft
+	Back to Aha Datum's shortcut	Obnoviť skratku aplikácie Aha Datum
 	Backup copies are off, so the current file will be replaced.	Záložné kópie sú vypnuté, preto sa aktuálny súbor nahradí.
 	Backup copy	Záložná kópia
 	Backwards	Dozadu
@@ -231,13 +231,13 @@
 	ByBlock	Podľa bloku
 	ByColor	Podľa farby
 	ByLayer	Podľa hladiny
-	CADCraft	CADCraft
-	CADCraft Help	Pomocník CADCraftu
-	CADCraft could not write a recovery copy, so recent changes would be lost if the app stopped now.	CADCraft nedokázal zapísať kópiu na obnovenie. Ak by sa teraz aplikácia zastavila, prišli by ste o posledné zmeny.
-	CADCraft did not close normally. These drawings were autosaved:	CADCraft sa neukončil správne. Automaticky sa uložili tieto výkresy:
-	CADCraft has to close	CADCraft sa musí ukončiť
+	Aha Datum	Aha Datum
+	Aha Datum Help	Pomocník Aha Datumu
+	Aha Datum could not write a recovery copy, so recent changes would be lost if the app stopped now.	Aha Datum nedokázal zapísať kópiu na obnovenie. Ak by sa teraz aplikácia zastavila, prišli by ste o posledné zmeny.
+	Aha Datum did not close normally. These drawings were autosaved:	Aha Datum sa neukončil správne. Automaticky sa uložili tieto výkresy:
+	Aha Datum has to close	Aha Datum sa musí ukončiť
 	CADCraft is up to date.	CADCraft je aktuálny.
-	CADCraft keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	CADCraft uloží tieto predvoľby, režimy uchopenia objektov a prepínače kreslenia vo vašom používateľskom účte a pri spustení ich obnoví.
+	Aha Datum keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	Aha Datum uloží tieto predvoľby, režimy uchopenia objektov a prepínače kreslenia vo vašom používateľskom účte a pri spustení ich obnoví.
 	Calculate rectangle dimensions based on	Vypočítať rozmery obdĺžnika podľa
 	Calibrate	Kalibrovať
 	Calibrate 3D Mouse	Kalibrovať 3D myš
@@ -270,7 +270,7 @@
 	Changed: {n}	Počet zmien: {n}
 	Changes apply at once and are kept for next time.	Zmeny sa použijú ihneď a zachovajú sa aj nabudúce.
 	Check for Updates…	Vyhľadať aktualizácie…
-	Check for updates when CADCraft starts	Pri spustení aplikácie CADCraft vyhľadať aktualizácie
+	Check for updates when Aha Datum starts	Pri spustení aplikácie Aha Datum vyhľadať aktualizácie
 	Check the pattern name, spacing and dash values.	Skontrolujte názov vzoru, rozstup a hodnoty čiarok.
 	Choose mode for selected object conversion	Vyberte režim prevodu vybraných objektov
 	Choose the command the alias starts.	Vyberte príkaz, ktorý má alias spustiť.
@@ -294,7 +294,7 @@
 	Close All Other Drawings	Zavrieť všetky ostatné výkresy
 	Close Array Editing	Ukončiť úpravy poľa
 	Close Block Editor	Zavrieť editor blokov
-	Close CADCraft	Zavrieť CADCraft
+	Close Aha Datum	Zavrieť Aha Datum
 	Close Comparison	Zavrieť porovnanie
 	Close panel	Zavrieť panel
 	Close {panel}	Zavrieť panel {panel}
@@ -948,7 +948,7 @@
 	Hide All	Skryť všetko
 	Hide All Constraint Bars	Skryť všetky panely väzieb
 	Hide All Dynamic Dimensions	Skryť všetky dynamické kóty
-	Hide CADCraft	Skryť CADCraft
+	Hide Aha Datum	Skryť Aha Datum
 	Hide Layer List	Skryť zoznam hladín
 	Hide Objects	Skryť objekty
 	Hide Others	Skryť ostatné
@@ -1394,8 +1394,8 @@
 	Parameters Manager	Správca parametrov
 	Parametric	Parametrické
 	Parsecs	Parseky
-	Part of CADCraft failed, and the app kept running.	Časť aplikácie CADCraft zlyhala, ale aplikácia zostala spustená.
-	Part of CADCraft keeps failing, so it can't continue.	Časť aplikácie CADCraft opakovane zlyháva, preto aplikácia nemôže pokračovať.
+	Part of Aha Datum failed, and the app kept running.	Časť aplikácie Aha Datum zlyhala, ale aplikácia zostala spustená.
+	Part of Aha Datum keeps failing, so it can't continue.	Časť aplikácie Aha Datum opakovane zlyháva, preto aplikácia nemôže pokračovať.
 	Paste	Prilepiť
 	Paste Table	Prilepiť tabuľku
 	Paste as Block	Prilepiť ako blok
@@ -1501,7 +1501,7 @@
 	Quick Select...	Rýchly výber...
 	QuickCalc	Rýchla kalkulačka
 	QuickCalc Pick	Výber pre rýchlu kalkulačku
-	Quit CADCraft	Ukončiť CADCraft
+	Quit Aha Datum	Ukončiť Aha Datum
 	Radians	Radiány
 	Radius	Polomer
 	Raster Image	Rastrový obrázok
@@ -1629,7 +1629,7 @@
 	Save new drawings as	Ukladať nové výkresy ako
 	Save pattern	Uložiť vzor
 	Save to current style	Uložiť do aktuálneho štýlu
-	Save your work and restart CADCraft. Recovery copies are offered at the next start if needed.	Uložte svoju prácu a reštartujte CADCraft. Pri ďalšom spustení sa v prípade potreby ponúknu kópie na obnovenie.
+	Save your work and restart Aha Datum. Recovery copies are offered at the next start if needed.	Uložte svoju prácu a reštartujte Aha Datum. Pri ďalšom spustení sa v prípade potreby ponúknu kópie na obnovenie.
 	Save your work. Autosave tries again after the SAVETIME interval; its folder is in Options.	Uložte svoju prácu. Automatické ukladanie sa zopakuje po uplynutí intervalu SAVETIME. Priečinok nájdete v možnostiach.
 	Saved Path	Uložená cesta
 	Saved model space configurations to place in this layout	Uložené konfigurácie modelového priestoru na umiestnenie do tohto rozloženia
@@ -1824,7 +1824,7 @@
 	Show Layer List	Zobraziť zoznam hladín
 	Show Quick Properties for selected objects	Zobraziť rýchle vlastnosti vybraných objektov
 	Show System Cursor	Zobraziť systémový kurzor
-	Show a basic title bar for the window buttons above CADCraft's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	Nad záhlavím aplikácie CADCraft zobraziť jednoduché záhlavie s tlačidlami okna. GNOME nevykresľuje záhlavia aplikácií, preto toto záhlavie nepoužíva jeho motív.
+	Show a basic title bar for the window buttons above Aha Datum's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	Nad záhlavím aplikácie Aha Datum zobraziť jednoduché záhlavie s tlačidlami okna. GNOME nevykresľuje záhlavia aplikácií, preto toto záhlavie nepoužíva jeho motív.
 	Show and hide the tools of this category	Zobraziť alebo skryť nástroje tejto kategórie
 	Show command prompting near the crosshairs	Zobrazovať výzvy príkazov pri nitkovom kríži
 	Show grips	Zobraziť úchyty
@@ -2178,8 +2178,8 @@
 	The current file is kept as {name} until the next save.	Aktuálny súbor sa do ďalšieho uloženia zachová pod názvom {name}.
 	The drawing changed. Close the window and open it again.	Výkres sa zmenil. Zatvorte okno a znova ho otvorte.
 	The drawing this window was opened for is closed; nothing was imported.	Výkres, pre ktorý sa toto okno otvorilo, je zatvorený. Nič sa neimportovalo.
-	The graphics device stopped working (a driver reset or a GPU that stopped responding). CADCraft can't draw again until it restarts.	Grafické zariadenie prestalo fungovať. Ovládač sa reštartoval alebo grafický procesor prestal reagovať. CADCraft bude môcť znova vykresľovať až po reštarte aplikácie.
-	The graphics driver reported an error{times}. CADCraft kept running, but the drawing may not display correctly.	Ovládač grafiky nahlásil chybu{times}. CADCraft zostal spustený, výkres sa však nemusí zobraziť správne.
+	The graphics device stopped working (a driver reset or a GPU that stopped responding). Aha Datum can't draw again until it restarts.	Grafické zariadenie prestalo fungovať. Ovládač sa reštartoval alebo grafický procesor prestal reagovať. Aha Datum bude môcť znova vykresľovať až po reštarte aplikácie.
+	The graphics driver reported an error{times}. Aha Datum kept running, but the drawing may not display correctly.	Ovládač grafiky nahlásil chybu{times}. Aha Datum zostal spustený, výkres sa však nemusí zobraziť správne.
 	There is nothing here yet.	Zatiaľ tu nič nie je.
 	Thicken	Zhrubnúť
 	Thickness	Hrúbka
@@ -2223,7 +2223,7 @@
 	Turn On Layer	Zapnúť hladinu
 	Turn Quick Properties off (QPMODE)	Vypnúť rýchle vlastnosti (QPMODE)
 	Turn on time-sensitive right-click	Rozlišovať dĺžku kliknutia pravým tlačidlom
-	Turned off, CADCraft never offers an update on its own; Help ▸ Check for Updates… still looks.	Po vypnutí CADCraft sám neponúkne aktualizáciu. Príkaz Pomocník ▸ Vyhľadať aktualizácie… ju naďalej vyhľadá.
+	Turned off, Aha Datum never offers an update on its own; Help ▸ Check for Updates… still looks.	Po vypnutí Aha Datum sám neponúkne aktualizáciu. Príkaz Pomocník ▸ Vyhľadať aktualizácie… ju naďalej vyhľadá.
 	Turned off, a right-click while a command runs always opens the shortcut menu.	Ak je táto možnosť vypnutá, kliknutie pravým tlačidlom počas vykonávania príkazu vždy otvorí kontextovú ponuku.
 	Turned off, a right-click while a command runs does what Right-Click Customization sets for Command mode.	Po vypnutí sa kliknutie pravým tlačidlom počas vykonávania príkazu riadi nastavením režimu príkazu v prispôsobení kliknutia pravým tlačidlom.
 	Type	Typ

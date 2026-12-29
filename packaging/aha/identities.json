@@ -1,0 +1,24 @@
+[
+  {
+    "app_id": "com.ahaos.studio.datum",
+    "channel": "stable",
+    "cli": "aha-datum-cli",
+    "control_env": "AHA_DATUM_CONTROL_",
+    "display": "Aha Datum",
+    "package": "aha-datum",
+    "profile": "com.ahaos.studio.datum",
+    "upgrade_code": "606FF43A-4721-4E67-9BAC-EF5F192779B4",
+    "upstream": "CADCraft"
+  },
+  {
+    "app_id": "com.ahaos.studio.datum.nightly",
+    "channel": "nightly",
+    "cli": "aha-datum-nightly-cli",
+    "control_env": "AHA_DATUM_NIGHTLY_CONTROL_",
+    "display": "Aha Datum Nightly",
+    "package": "aha-datum-nightly",
+    "profile": "com.ahaos.studio.datum.nightly",
+    "upgrade_code": "240E0C7D-13B4-4BC9-ACBD-3B148477EE71",
+    "upstream": "CADCraft"
+  }
+]

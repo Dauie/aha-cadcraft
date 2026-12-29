@@ -106,6 +106,11 @@ where
     T: Into<OsString>,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    let explicit_mcp = args.first().is_some_and(|a| a == "mcp");
+    if studio_inherited(explicit_mcp) || args.iter().take_while(|a| *a != "--").any(|a| studio_reserved(a, explicit_mcp)) {
+        let _ = writeln!(err, "Inherited launcher, control and profile options are not supported in this edition.");
+        return 2;
+    }
     // Help and `--version` (`help`, `-h`, `<subcommand> --help`, `-V`) come back as errors too,
     // for `out`, exit 0: the subcommand never runs.
     let cli = match parse(&args) {
@@ -123,10 +128,12 @@ where
     };
     // The engine's hooks are set-once, so installing them on every call is harmless.
     install_io();
+    // Clear any folder left by an earlier run in this process.
+    cadcraft_engine::settings_dir::set(None);
     match &cli.command {
         Command::Convert(a) => a.settings.apply(),
         Command::Run(a) => a.settings.apply(),
-        Command::Mcp(a) => a.settings.apply(),
+        Command::Mcp(a) => a.settings.apply_fonts(), // MCP chooses only its own profile, below.
         Command::Sample(a) => a.settings.apply(),
         Command::Info(_) | Command::Commands(_) | Command::Perf(_) | Command::Roundtrip(_) => {}
     }
@@ -136,7 +143,7 @@ where
         Command::Convert(a) => convert(a, &mut io),
         Command::Run(a) => run_cmds(a, &mut io),
         Command::Commands(a) => commands(a, &mut io),
-        Command::Mcp(a) => mcp(a),
+        Command::Mcp(a) => mcp(a, &mut io),
         Command::Perf(a) => perf(a.target.as_ref(), &mut io),
         Command::Sample(a) => sample(a, &mut io),
         Command::Roundtrip(a) => roundtrip(a, &mut io),
@@ -608,4 +615,35 @@ mod tests {
         assert!(!saved.exists(), "nothing is saved when --commands exceeds the size limit");
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+fn studio_reserved(arg: &std::ffi::OsStr, explicit_mcp: bool) -> bool {
+    let text = arg.to_string_lossy();
+    let key = text.split('=').next().unwrap_or_default();
+    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--bridge") || key.starts_with("--control-")
+        || (!explicit_mcp && (matches!(key, "--connect" | "--when-closed") || key.starts_with("--automation-")))
+}
+
+#[test]
+fn studio_rejects_implicit_control_and_launcher_options() {
+    for flag in ["--control=9111", "--launch-profile", "--profile-root=x", "--control-token-file=x"] {
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), false));
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), true));
+    }
+    for flag in ["--connect", "--automation-read-root"] {
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), false));
+        assert!(!studio_reserved(std::ffi::OsStr::new(flag), true));
+    }
+    assert!(!studio_reserved(std::ffi::OsStr::new("--version"), false));
+}
+
+fn studio_inherited(explicit_mcp: bool) -> bool {
+    ["CADCRAFT", "AHA_DATUM", "AHA_DATUM_NIGHTLY"].iter().any(|prefix| {
+        ["CONTROL_PORT", "CONTROL_TOKEN", "CONTROL_TOKEN_FILE", "PROFILE_DIR", "PROFILE_ROOT", "CONFIG_DIR",
+         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| {
+            // MCP ignores the upstream config variable and handles Datum's own profile choice itself.
+            !(explicit_mcp && *suffix == "CONFIG_DIR" && matches!(*prefix, "CADCRAFT" | "AHA_DATUM"))
+                && std::env::var_os(format!("{prefix}_{suffix}")).is_some()
+        })
+    })
 }

@@ -2,6 +2,7 @@
 //! registered by the host (desktop/CLI) via [`crate::cmd::file::set_io`]. On the web, where there is
 //! no file system, saved files reach the user through the host's [`crate::cmd::file::set_deliver`].
 
+pub mod browser_save;
 mod pgp;
 mod template;
 
@@ -316,6 +317,23 @@ pub fn deliver() -> Option<DeliverHook> {
     DELIVER.get().copied()
 }
 
+#[cfg(target_arch = "wasm32")]
+static DOWNLOAD_ONLY: OnceLock<()> = OnceLock::new();
+
+/// The standalone browser cannot confirm downloads made by synchronous engine commands.
+/// Embedded hosts keep their existing delivery contract.
+#[cfg(target_arch = "wasm32")]
+pub fn keep_download_baseline() {
+    let _ = DOWNLOAD_ONLY.set(());
+}
+
+fn download_only() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return DOWNLOAD_ONLY.get().is_some();
+    #[cfg(not(target_arch = "wasm32"))]
+    false
+}
+
 /// How a drawing file is written: its version (`None`: the drawing's own, `$ACADVER`), binary
 /// instead of ASCII DXF, and Windows fonts for Linux ones ([`cadcraft_doc::Drawing::portable_fonts`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -557,7 +575,7 @@ fn read_file_in(path: &std::path::Path, given: Option<&ReadControl>) -> std::res
             let shown = path.display();
             // The session keeps paths as text; a name that isn't Unicode could never be saved back to.
             let Some(text_path) = path.to_str() else {
-                return Err(bad("open", format!("{shown}: the file name is not valid Unicode, so CADCraft can't save back to it")));
+                return Err(bad("open", format!("{shown}: the file name is not valid Unicode, so Aha Datum can't save back to it")));
             };
             crate::file_access::check_read(text_path).map_err(|e| bad("open", e))?;
             let cancelled = || bad("open", format!("{shown}: {OPEN_CANCELLED}"));
@@ -906,21 +924,19 @@ fn save_as(s: &mut Session, cmd: &str, path: &str, opts: &SaveAs, overwrite: boo
     }
     check_disk(s, cmd, path, overwrite)?;
     // A saved drawing carries the folder's plot style tables its layouts use.
-    if is_drawing_file(path) {
+    let (bytes, notes) = if is_drawing_file(path) {
         let st = s.state_mut()?;
         let mut d = st.drawing().clone();
-        if super::layout::keep_used_folder_copies(std::sync::Arc::make_mut(&mut d)) {
-            *st.drawing_arc_mut() = d;
+        if super::layout::keep_used_folder_copies(std::sync::Arc::make_mut(&mut d)) && !download_only() {
+            *st.drawing_arc_mut() = d.clone();
         }
-    }
-    let (bytes, notes) = if is_drawing_file(path) {
-        let d = drawing_to_save(s)?;
+        let d = drawing_with_opening_view(s, d);
         write_bytes(&d, cmd, path, opts)?
     } else {
         write_bytes(s.doc()?, cmd, path, opts)?
     };
     let n = commit_save(s, path, &bytes, store)?;
-    if is_drawing_file(path) {
+    if is_drawing_file(path) && !download_only() {
         let st = s.state_mut()?;
         st.binary_dxf = opts.binary;
         if let Some(v) = opts.version
@@ -949,7 +965,10 @@ fn save_as(s: &mut Session, cmd: &str, path: &str, opts: &SaveAs, overwrite: boo
 /// an edit: it stays clean or not as it was, and no undo step, LISP routine or running command sees
 /// a change.
 pub fn drawing_to_save(s: &Session) -> Result<std::sync::Arc<Drawing>> {
-    let mut d = s.state()?.drawing().clone();
+    Ok(drawing_with_opening_view(s, s.state()?.drawing().clone()))
+}
+
+fn drawing_with_opening_view(s: &Session, mut d: std::sync::Arc<Drawing>) -> std::sync::Arc<Drawing> {
     let stored = d.header.saved_view();
     if let Some(v) = s.opening_view().filter(crate::view::usable_view)
         && stored != Some((v.center, v.height))
@@ -957,7 +976,7 @@ pub fn drawing_to_save(s: &Session) -> Result<std::sync::Arc<Drawing>> {
     {
         std::sync::Arc::make_mut(&mut d).header.set_saved_view(v.center, v.height);
     }
-    Ok(d)
+    d
 }
 
 /// Put saved bytes where the user gets them: natively the file at `path`; on the web, which has
@@ -1216,14 +1235,13 @@ pub(crate) fn backup(path: &std::path::Path) -> std::io::Result<bool> {
 }
 
 /// Store the bytes, then mark the drawing saved under `path`. If storing fails the drawing keeps
-/// its unsaved changes, file name and title. On the web a started download counts as saved: the
-/// browser owns the file from there (we can't see whether the user keeps it), and the name stays so
-/// a later QSAVE downloads the drawing again under it. An image or PDF export (SVG, PNG, PDF) only
+/// its unsaved changes, file name and title. Standalone browser downloads do not confirm a save.
+/// Embedded delivery retains its previous behavior. An image or PDF export (SVG, PNG, PDF) only
 /// stores the file: the drawing keeps its name, title and unsaved changes, so closing still asks.
 fn commit_save(s: &mut Session, path: &str, bytes: &[u8], store: impl FnOnce(&str, &[u8]) -> Result<()>) -> Result<usize> {
     s.state()?;
     store(path, bytes)?;
-    if !is_drawing_file(path) {
+    if !is_drawing_file(path) || download_only() {
         return Ok(bytes.len());
     }
     let st = s.state_mut()?;
@@ -1593,31 +1611,39 @@ fn save_reporting(s: &mut Session, p: &Value, run: fn(&mut Session, &Value) -> R
 /// result, and at the command line when the list changed since the last save. Styles from an xref
 /// (`XREF|name`) aren't saved: AutoCAD takes them from the xref.
 fn report_fonts(s: &mut Session, r: &mut Value) {
-    use cadcraft_fonts::windows::{missing_on_windows, windows_font, written_font};
     let portable = r.get("portableFonts").and_then(Value::as_bool).unwrap_or(false);
     let Some(d) = s.try_state().map(|st| st.drawing()) else { return };
-    let fonts: Vec<(String, String)> = d
-        .text_styles
-        .iter()
-        .filter(|t| !t.name.contains('|') && missing_on_windows(written_font(&t.font, portable)))
-        .map(|t| (t.name.clone(), t.font.clone()))
-        .collect();
-    let list = fonts.iter().map(|(style, font)| format!("{style} ({font})")).collect::<Vec<_>>().join(", ");
+    let fonts = missing_save_fonts(d, portable);
+    let list = font_list(&fonts);
     let changed = s.try_state_mut().map(|st| std::mem::replace(&mut st.fonts_noted, list.clone()) != list).unwrap_or(true);
     if fonts.is_empty() {
         return;
     }
     if changed {
-        let hint = if fonts.iter().any(|(_, font)| windows_font(font).is_some()) {
-            " SAVEAS with portableFonts writes Windows fonts for those that have one."
-        } else {
-            ""
-        };
-        s.echo(format!("Fonts AutoCAD on Windows doesn't have: {list}.{hint}"));
+        s.echo(font_message(&fonts, &list));
     }
     if let Some(o) = r.as_object_mut() {
         o.insert("nonPortableFonts".into(), json!(fonts.iter().map(|(style, font)| json!({ "style": style, "font": font })).collect::<Vec<_>>()));
     }
+}
+
+fn missing_save_fonts(d: &Drawing, portable: bool) -> Vec<(String, String)> {
+    use cadcraft_fonts::windows::{missing_on_windows, written_font};
+    d.text_styles.iter().filter(|t| !t.name.contains('|') && missing_on_windows(written_font(&t.font, portable)))
+        .map(|t| (t.name.clone(), t.font.clone())).collect()
+}
+
+fn font_list(fonts: &[(String, String)]) -> String {
+    fonts.iter().map(|(style, font)| format!("{style} ({font})")).collect::<Vec<_>>().join(", ")
+}
+
+fn font_message(fonts: &[(String, String)], list: &str) -> String {
+    let hint = if fonts.iter().any(|(_, font)| cadcraft_fonts::windows::windows_font(font).is_some()) {
+        " SAVEAS with portableFonts writes Windows fonts for those that have one."
+    } else {
+        ""
+    };
+    format!("Fonts AutoCAD on Windows doesn't have: {list}.{hint}")
 }
 
 fn run_qsave_reporting(s: &mut Session, p: &Value) -> Result<Value> {

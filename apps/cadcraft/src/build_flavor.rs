@@ -6,6 +6,9 @@ pub use craft_nightly::BuildFlavor;
 
 pub const COMPILED: BuildFlavor = if cfg!(cadcraft_nightly_v1) { BuildFlavor::NightlyV1 } else { BuildFlavor::Stable };
 
+/// The installed command, as in `packaging/aha/commands.json`.
+pub const COMMAND: &str = if cfg!(cadcraft_nightly_v1) { "aha-datum-nightly" } else { "aha-datum" };
+
 pub fn needs_native_error(flavor: BuildFlavor, desktop_session: bool) -> bool {
     desktop_session && flavor == BuildFlavor::NightlyV1
 }

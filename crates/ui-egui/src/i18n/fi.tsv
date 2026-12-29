@@ -43,7 +43,7 @@
 	A drawing opened from a file keeps that file's format.	Tiedostosta avattu piirustus säilyttää tiedoston muodon.
 	A variable name starts with a letter and has only letters, digits and _	Muuttujan nimi alkaa kirjaimella ja sisältää vain kirjaimia, numeroita ja merkkiä _
 	About	Tietoja
-	About CADCraft	Tietoja CADCraftista
+	About Aha Datum	Tietoja Aha Datumista
 	Absolute	Absoluuttinen
 	Accessibility	Saavutettavuus
 	Add	Lisää
@@ -119,8 +119,8 @@
 	ByBlock	Lohkon mukaan
 	ByColor	Värin mukaan
 	ByLayer	Tason mukaan
-	CADCraft Help	CADCraft-ohje
-	CADCraft keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	CADCraft säilyttää nämä asetukset, kohdistustilat ja piirtoapuvalinnat käyttäjätililläsi ja palauttaa ne käynnistyessään.
+	Aha Datum Help	Aha Datum-ohje
+	Aha Datum keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	Aha Datum säilyttää nämä asetukset, kohdistustilat ja piirtoapuvalinnat käyttäjätililläsi ja palauttaa ne käynnistyessään.
 	Calibrate	Kalibroi
 	Calibrate 3D Mouse	Kalibroi 3D-hiiri
 	Cancel	Peruuta
@@ -425,7 +425,7 @@
 	Hide All	Piilota kaikki
 	Hide All Constraint Bars	Piilota kaikki rajoitepalkit
 	Hide All Dynamic Dimensions	Piilota kaikki dynaamiset mitat
-	Hide CADCraft	Piilota CADCraft
+	Hide Aha Datum	Piilota Aha Datum
 	Hide Layer List	Piilota tasoluettelo
 	Hide Objects	Piilota objektit
 	Hide Others	Piilota muut
@@ -744,7 +744,7 @@
 	Quick Select...	Pikavalinta...
 	QuickCalc	Pikalaskin
 	QuickCalc Pick	Pikalaskimen poiminta
-	Quit CADCraft	Lopeta CADCraft
+	Quit Aha Datum	Lopeta Aha Datum
 	Radius	Säde
 	Raster Image	Rasterikuva
 	Ray	Puolisuora
@@ -1248,7 +1248,7 @@ menu	View	Näytä
 	Animation Effects	Animaatiotehosteet
 	Animation effects	Animaatiotehosteet
 	B	B
-	CADCraft	CADCraft
+	Aha Datum	Aha Datum
 	Not a number or distance: {text}	Ei luku eikä etäisyys: {text}
 	Query Texts	Tekstien kysely
 	Align Multileaders	Tasaa monijohtoviivat
@@ -1501,9 +1501,9 @@ menu	View	Näytä
 	Save Anyway	Tallenna silti
 	Save cancelled: {path} was not changed.	Tallennus peruttiin: tiedostoa {path} ei muutettu.
 	{count} more types	{count} muuta tyyppiä
-	A shortcut you give wins over CADCraft's own. Changes apply at once and are kept for next time.	Antamasi pikanäppäin ohittaa CADCraftin oman. Muutokset tulevat voimaan heti ja säilyvät seuraavaan kertaan.
-	Aliases are saved in your CADCraft profile and survive restarts.	Aliakset tallennetaan CADCraft-profiiliisi ja säilyvät uudelleenkäynnistyksen yli.
-	Back to CADCraft's shortcut	Palauta CADCraftin pikanäppäin
+	A shortcut you give wins over Aha Datum's own. Changes apply at once and are kept for next time.	Antamasi pikanäppäin ohittaa Aha Datumin oman. Muutokset tulevat voimaan heti ja säilyvät seuraavaan kertaan.
+	Aliases are saved in your Aha Datum profile and survive restarts.	Aliakset tallennetaan Aha Datum-profiiliisi ja säilyvät uudelleenkäynnistyksen yli.
+	Back to Aha Datum's shortcut	Palauta Aha Datumin pikanäppäin
 	Command Mode	Komentotila
 	Default Mode	Oletustila
 	ENTER	Enter-näppäin
@@ -1581,7 +1581,7 @@ menu	View	Näytä
 	Box blank	Tyhjä neliö
 	Box filled	Täytetty neliö
 	Center mark size	Keskimerkin koko
-	Check for updates when CADCraft starts	Tarkista päivitykset, kun CADCraft käynnistyy
+	Check for updates when Aha Datum starts	Tarkista päivitykset, kun Aha Datum käynnistyy
 	Click a block, then pick its insertion point.	Napsauta lohkoa ja valitse sitten sen lisäyspiste.
 	Close panel	Sulje paneeli
 	Close {panel}	Sulje {panel}
@@ -1755,7 +1755,7 @@ menu	View	Näytä
 	Top	Ylhäällä
 	Top center	Yläkeski
 	Trailing	Loppunollat
-	Turned off, CADCraft never offers an update on its own; Help ▸ Check for Updates… still looks.	Kun tämä on pois päältä, CADCraft ei koskaan tarjoa päivitystä itse; Ohje ▸ Tarkista päivitykset… tarkistaa silti.
+	Turned off, Aha Datum never offers an update on its own; Help ▸ Check for Updates… still looks.	Kun tämä on pois päältä, Aha Datum ei koskaan tarjoa päivitystä itse; Ohje ▸ Tarkista päivitykset… tarkistaa silti.
 	UCS	UCS
 	UCS Icon at Origin	UCS-kuvake origossa
 	Unnamed	Nimetön
@@ -1812,7 +1812,7 @@ menu	View	Näytä
 	Use spaces between dashes: positive draws, negative skips, zero marks a dot.	Erota katkoviiva-arvot välilyönneillä: positiivinen piirtää, negatiivinen ohittaa, nolla merkitsee pisteen.
 	Who Has	Kenellä auki
 	{n} in the working set	Työjoukossa: {n}
-	AI apps reach the open CADCraft window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with CADCraft without a window.	AI-sovellukset saavat yhteyden avoimeen CADCraft-ikkunaan, kun ArtCraft Launcher › Settings › AI agents on käytettävissä tällä tietokoneella. Siihen asti ne käyttävät CADCraftia ilman ikkunaa.
+	AI apps reach the open Aha Datum window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with Aha Datum without a window.	AI-sovellukset saavat yhteyden avoimeen Aha Datum-ikkunaan, kun ArtCraft Launcher › Settings › AI agents on käytettävissä tällä tietokoneella. Siihen asti ne käyttävät Aha Datumia ilman ikkunaa.
 	AI apps work with the desktop app; the web version has no connection for them.	AI-sovellukset toimivat työpöytäsovelluksen kanssa; verkkoversiossa niille ei ole yhteyttä.
 	Black	Musta
 	Block name:	Lohkon nimi:
@@ -1876,13 +1876,13 @@ menu	View	Näytä
 	Match text orientation to layout	Sovita tekstin suunta asetteluun
 	New Text Style	Uusi tekstityyli
 	New and the first drawing at startup use these units.	Uusi piirustus ja käynnistyksen ensimmäinen piirustus käyttävät näitä yksiköitä.
-	Not available yet: CADCraft doesn't keep this setting.	Ei vielä käytettävissä: CADCraft ei tallenna tätä asetusta.
+	Not available yet: Aha Datum doesn't keep this setting.	Ei vielä käytettävissä: Aha Datum ei tallenna tätä asetusta.
 	Oblique Angle	Vinouskulma
 	Paper Text Height	Tekstin korkeus paperilla
 	Regular	Normaali
 	Reset	Palauta
 	Search fonts	Hae fontteja
-	Show a basic title bar for the window buttons above CADCraft's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	Näytä yksinkertainen otsikkopalkki ikkunapainikkeita varten CADCraftin oman yläpuolella. GNOME ei piirrä sovelluksille otsikkopalkkeja, joten tämä ei noudata sen teemaa.
+	Show a basic title bar for the window buttons above Aha Datum's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	Näytä yksinkertainen otsikkopalkki ikkunapainikkeita varten Aha Datumin oman yläpuolella. GNOME ei piirrä sovelluksille otsikkopalkkeja, joten tämä ei noudata sen teemaa.
 	Size	Koko
 	Source	Lähde
 	Style Name	Tyylin nimi

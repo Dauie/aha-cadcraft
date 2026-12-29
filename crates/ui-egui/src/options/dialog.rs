@@ -12,13 +12,14 @@ use crate::animation::AnimationPref;
 use crate::theme::{ThemePref, Tokens};
 
 /// The tabs: (id in the dialog name, label).
-pub(super) const TABS: [(&str, &str); 7] = [
+pub(super) const TABS: &[(&str, &str)] = &[
     ("display", "Display"),
     ("files", "Open and Save"),
     ("drafting", "Drafting"),
     ("selection", "Selection"),
     ("preferences", "User Preferences"),
     ("profiles", "Profiles"),
+    #[cfg(not(target_arch = "wasm32"))]
     ("agents", "AI Agents"),
 ];
 
@@ -43,7 +44,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
         .show(ctx, |ui| {
             ui.set_width(WIDTH);
             ui.horizontal_wrapped(|ui| {
-                for (id, label) in TABS {
+                for &(id, label) in TABS {
                     if ui.selectable_label(tab == id, crate::i18n::t(label)).clicked() {
                         next_tab = Some(id);
                     }
@@ -58,6 +59,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
                 "selection" => selection(app, ui, &mut changes),
                 "preferences" => preferences(app, ui, &mut changes),
                 "profiles" => profiles(app, ui, &mut changes),
+                #[cfg(not(target_arch = "wasm32"))]
                 "agents" => agents(app, ui),
                 _ => display(app, ui, &mut changes),
             }
@@ -95,14 +97,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
 fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
     use craft_ui::patterns::preferences::SettingsDraft;
     if !app.agents.mcp_flag() {
-        // CADCraft had no agent consent of its own before the launcher's switch, so without the
-        // flag there is nothing to set here.
-        hint(
-            ui,
-            crate::tl!(
-                "AI apps reach the open CADCraft window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with CADCraft without a window."
-            ),
-        );
+        hint(ui, crate::tl!("The command-line tool can run an assistant session without opening a window."));
         return;
     }
     app.agents.page_shown(ui.ctx().cumulative_frame_nr());
@@ -123,12 +118,6 @@ fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
         log::warn!("{e}");
         app.session.echo(e);
     }
-}
-
-/// The browser build has no connection for agents.
-#[cfg(target_arch = "wasm32")]
-fn agents(_: &mut CadApp, ui: &mut egui::Ui) {
-    hint(ui, crate::tl!("AI apps work with the desktop app; the web version has no connection for them."));
 }
 
 /// The section of the Agents page's draft that holds the agent settings.
@@ -273,7 +262,7 @@ fn display(app: &CadApp, ui: &mut egui::Ui, changes: &mut Map<String, Value>) {
         hint(
             ui,
             crate::tl!(
-                "Show a basic title bar for the window buttons above CADCraft's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme."
+                "Show a basic title bar for the window buttons above Aha Datum's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme."
             ),
         );
     }
@@ -726,10 +715,10 @@ fn preferences(app: &CadApp, ui: &mut egui::Ui, changes: &mut Map<String, Value>
     if !cfg!(target_arch = "wasm32") {
         ui.add_space(6.0);
         let mut check = app.options.check_updates_at_start;
-        if ui.checkbox(&mut check, crate::tl!("Check for updates when CADCraft starts")).changed() {
+        if ui.checkbox(&mut check, crate::tl!("Check for updates when Aha Datum starts")).changed() {
             changes.insert("checkUpdatesAtStart".into(), json!(check));
         }
-        hint(ui, crate::tl!("Turned off, CADCraft never offers an update on its own; Help ▸ Check for Updates… still looks."));
+        hint(ui, crate::tl!("Turned off, Aha Datum never offers an update on its own; Help ▸ Check for Updates… still looks."));
     }
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(RIGHT_CLICK), right_click));
 }
@@ -829,7 +818,7 @@ fn right_click_window(o: &super::UiOptions, ctx: &egui::Context, open: &mut bool
 
 fn profiles(app: &CadApp, ui: &mut egui::Ui, changes: &mut Map<String, Value>) {
     ui.label(crate::tl!(
-        "CADCraft keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts."
+        "Aha Datum keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts."
     ));
     ui.add_space(8.0);
     ui.horizontal(|ui| {

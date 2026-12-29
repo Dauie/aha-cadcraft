@@ -124,7 +124,7 @@ fn socket_path(profile: Option<&std::path::Path>) -> Option<std::path::PathBuf> 
     if let Some(root) = profile {
         return Some(root.join("single-instance").join(name));
     }
-    std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|d| std::path::PathBuf::from(d).join("CADCraft").join(name))
+    None // Never contact the upstream application when no Aha profile was provided.
 }
 
 /// The socket's file name for a Windows session (`SESSIONNAME`: `Console`, `RDP-Tcp#3`…): a 64-bit
@@ -221,7 +221,7 @@ fn hand_off(stream: &uds_windows::UnixStream, files: &[String]) -> std::io::Resu
     writer.write_all(request(files).as_bytes())?;
     let mut reply = String::new();
     std::io::BufReader::new(stream.take(16)).read_line(&mut reply)?;
-    if reply == "ok\n" { Ok(()) } else { Err(std::io::Error::other("the running CADCraft didn't confirm")) }
+    if reply == "ok\n" { Ok(()) } else { Err(std::io::Error::other("the running Aha Datum didn't confirm")) }
 }
 
 /// Accept launches on a background thread for as long as the process runs.

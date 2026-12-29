@@ -32,7 +32,7 @@ pub fn built_version(nightly: bool, crate_version: &str, feed_identity: Option<&
         }
         return match feed_identity {
             Some(version) if is_nightly_version(version) => Ok(version.to_string()),
-            _ => Err("nightly-v1 requires an explicit CADCRAFT_VERSION feed identity"),
+            _ => Err("nightly-v1 requires CADCRAFT_VERSION (expected X.Y.Z-nightly.YYYYMMDD.<run>.<attempt>.g<sha12>)"),
         };
     }
     match label {

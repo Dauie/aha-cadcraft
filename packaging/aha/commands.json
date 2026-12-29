@@ -1,0 +1,53 @@
+{
+  "editions": [
+    {
+      "aliases": [],
+      "app_id": "com.ahaos.studio.datum",
+      "channel": "stable",
+      "cli": "aha-datum-cli",
+      "display": "Aha Datum",
+      "gui": "aha-datum",
+      "injected_arguments": [],
+      "linux_commands": [
+        "bin/aha-datum",
+        "bin/aha-datum-cli"
+      ],
+      "macos_bundle": "Aha Datum.app",
+      "macos_main": "Contents/MacOS/aha-datum",
+      "profile_environment": [],
+      "qualified": false,
+      "upgrade_code": "606FF43A-4721-4E67-9BAC-EF5F192779B4",
+      "windows_executables": [
+        "aha-datum.exe",
+        "aha-datum-cli.exe"
+      ]
+    },
+    {
+      "aliases": [],
+      "app_id": "com.ahaos.studio.datum.nightly",
+      "channel": "nightly",
+      "cli": "aha-datum-nightly-cli",
+      "display": "Aha Datum Nightly",
+      "gui": "aha-datum-nightly",
+      "injected_arguments": [],
+      "linux_commands": [
+        "bin/aha-datum-nightly",
+        "bin/aha-datum-nightly-cli"
+      ],
+      "macos_bundle": "Aha Datum Nightly.app",
+      "macos_main": "Contents/MacOS/aha-datum-nightly",
+      "profile_environment": [],
+      "qualified": false,
+      "upgrade_code": "240E0C7D-13B4-4BC9-ACBD-3B148477EE71",
+      "windows_executables": [
+        "aha-datum-nightly.exe",
+        "aha-datum-nightly-cli.exe"
+      ]
+    }
+  ],
+  "schema": 1,
+  "source_targets": {
+    "cli": "cadcraft-cli",
+    "gui": "cadcraft"
+  }
+}

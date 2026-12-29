@@ -1,0 +1,56 @@
+{
+  "extensions": [
+    "UI"
+  ],
+  "icon": "assets/app-icon/cadcraft-nightly.ico",
+  "id": "aha-datum-nightly",
+  "localization": [],
+  "mode": "dualScope",
+  "name": "Aha Datum Nightly",
+  "payloads": [
+    "aha-datum-nightly-cli.exe",
+    "aha-datum-nightly.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\aha-datum-nightly.exe",
+      "",
+      "[#CadcraftExe]"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-datum-nightly.exe\\shell\\open\\command",
+      "",
+      "\"[#CadcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dxf\\OpenWithProgids",
+      "com.ahaos.studio.datum.nightly.Drawing",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dwg\\OpenWithProgids",
+      "com.ahaos.studio.datum.nightly.Drawing",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.datum.nightly.Drawing\\shell\\open\\command",
+      "",
+      "\"[#CadcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Aha Studio contributors\\com.ahaos.studio.datum.nightly",
+      "DesktopShortcut",
+      "1"
+    ]
+  ],
+  "sources": [
+    "aha-datum-nightly.wxs"
+  ],
+  "upgradeCode": "240E0C7D-13B4-4BC9-ACBD-3B148477EE71"
+}

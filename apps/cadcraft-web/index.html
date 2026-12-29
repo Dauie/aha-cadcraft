@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-aha-id="com.ahaos.studio.datum">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CADCraft</title>
-  <link data-trunk rel="rust" data-bin="cadcraft-web" data-wasm-opt="z" data-weak-refs />
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #22282f; }
-    #cadcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-    #cadcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
-  </style>
+  <meta name="application-name" content="Aha Datum">
+  <meta name="apple-mobile-web-app-title" content="Aha Datum">
+  <title>Aha Datum</title>
+  <link data-trunk rel="icon" type="image/png" href="../../assets/app-icon/cadcraft-256.png" />
+  <link data-trunk rel="rust" data-cargo-profile="web-release" data-bin="cadcraft-web" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-call-indirect-overlong --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext" data-weak-refs />
+  <link rel="stylesheet" href="./editor.css">
+  <link data-trunk rel="copy-file" href="editor.css">
+  <!-- aha-store-styles -->
 </head>
 <body>
-  <canvas id="cadcraft_canvas"></canvas>
-  <div id="cadcraft_loading">Loading CADCraft&hellip;</div>
+  <!-- aha-store-startup -->
+  <canvas id="cadcraft_canvas" tabindex="0" aria-label="Aha Datum" data-aha-editor></canvas>
+  <div id="cadcraft_loading">Loading Aha Datum&hellip;</div>
 </body>
 </html>

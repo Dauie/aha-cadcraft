@@ -70,10 +70,14 @@ pub(crate) struct Env {
 
 impl Env {
     pub(crate) fn read() -> Env {
-        let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from));
-        Self::from_vars_and_exe(|k| std::env::var_os(k), exe_dir.as_deref())
+        let mut vars = Self::from_vars(|key| {
+            if key == CONFIG_DIR { Some(crate::studio_profile::root().as_os_str().to_owned()) } else { std::env::var_os(key) }
+        });
+        Self::apply_profile(&mut vars, Some(crate::studio_profile::root()));
+        vars
     }
 
+    #[cfg(test)]
     fn from_vars_and_exe(var: impl Fn(&str) -> Option<OsString>, exe_dir: Option<&std::path::Path>) -> Env {
         let mut vars = Env::from_vars(&var);
         // The Nightly profile owns every data root before the first use (see [`apply_profile`]).

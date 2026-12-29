@@ -1,0 +1,56 @@
+{
+  "extensions": [
+    "UI"
+  ],
+  "icon": "assets/app-icon/cadcraft.ico",
+  "id": "aha-datum",
+  "localization": [],
+  "mode": "dualScope",
+  "name": "Aha Datum",
+  "payloads": [
+    "aha-datum-cli.exe",
+    "aha-datum.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\aha-datum.exe",
+      "",
+      "[#CadcraftExe]"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-datum.exe\\shell\\open\\command",
+      "",
+      "\"[#CadcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dxf\\OpenWithProgids",
+      "com.ahaos.studio.datum.Drawing",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dwg\\OpenWithProgids",
+      "com.ahaos.studio.datum.Drawing",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.datum.Drawing\\shell\\open\\command",
+      "",
+      "\"[#CadcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Aha Studio contributors\\com.ahaos.studio.datum",
+      "DesktopShortcut",
+      "1"
+    ]
+  ],
+  "sources": [
+    "aha-datum.wxs"
+  ],
+  "upgradeCode": "606FF43A-4721-4E67-9BAC-EF5F192779B4"
+}

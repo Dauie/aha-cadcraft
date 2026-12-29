@@ -39,7 +39,7 @@
 	A drawing opened from a file keeps that file's format.	الرسم المفتوح من ملف يحتفظ بتنسيق ذلك الملف.
 	A variable name starts with a letter and has only letters, digits and _	يبدأ اسم المتغير بحرف ولا يحوي إلا أحرفاً وأرقاماً و _
 	About	حول
-	About CADCraft	حول CADCraft
+	About Aha Datum	حول Aha Datum
 	Absolute	مطلق
 	Accessibility	إمكانية الوصول
 	Add	إضافة
@@ -116,8 +116,8 @@
 	ByBlock	حسب الكتلة
 	ByColor	حسب اللون
 	ByLayer	حسب الطبقة
-	CADCraft Help	تعليمات CADCraft
-	CADCraft keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	يحتفظ CADCraft بهذه التفضيلات وأنماط الالتقاط بالكائن ومفاتيح تبديل الرسم لحساب مستخدمك ويعيدها عند بدء التشغيل.
+	Aha Datum Help	تعليمات Aha Datum
+	Aha Datum keeps these preferences, object snap modes and drafting toggles for your user account and restores them when it starts.	يحتفظ Aha Datum بهذه التفضيلات وأنماط الالتقاط بالكائن ومفاتيح تبديل الرسم لحساب مستخدمك ويعيدها عند بدء التشغيل.
 	Calibrate	معايرة
 	Calibrate 3D Mouse	معايرة الفأرة ثلاثية الأبعاد
 	Cancel	إلغاء
@@ -424,7 +424,7 @@
 	Hide All	إخفاء الكل
 	Hide All Constraint Bars	إخفاء كل أشرطة القيود
 	Hide All Dynamic Dimensions	إخفاء كل التأشيرات الديناميكية
-	Hide CADCraft	إخفاء CADCraft
+	Hide Aha Datum	إخفاء Aha Datum
 	Hide Layer List	إخفاء قائمة الطبقات
 	Hide Objects	إخفاء الكائنات
 	Hide Others	إخفاء الطبقات الأخرى
@@ -746,7 +746,7 @@
 	Quick Select...	تحديد سريع...
 	QuickCalc	الحاسبة السريعة
 	QuickCalc Pick	اختيار الحاسبة السريعة
-	Quit CADCraft	إنهاء CADCraft
+	Quit Aha Datum	إنهاء Aha Datum
 	Radius	نصف القطر
 	Raster Image	صورة نقطية
 	Ray	شعاع
@@ -1387,7 +1387,7 @@ menu	View	عرض
 	Arrow size	حجم السهم
 	Astronomical Units	وحدات فلكية
 	Backup copies are off, so the current file will be replaced.	النسخ الاحتياطية متوقفة، لذا سيُستبدل الملف الحالي.
-	CADCraft	CADCraft
+	Aha Datum	Aha Datum
 	Center the plot	توسيط الطباعة
 	Centimeters	سنتيمترات
 	Change	تغيير
@@ -1505,7 +1505,7 @@ menu	View	عرض
 	Only the first {n} are shown.	يتم عرض أول {n} فقط.
 	The drawing changed. Close the window and open it again.	تغيّر الرسم. أغلق النافذة وافتحها مرة أخرى.
 	Use system title bar	استخدام شريط عنوان النظام
-	Show a basic title bar for the window buttons above CADCraft's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	يعرض شريط عنوان بسيطاً لأزرار النافذة فوق شريط CADCraft نفسه. لا يرسم GNOME أشرطة العناوين للتطبيقات، لذا لا يتبع هذا الشريط سمته.
+	Show a basic title bar for the window buttons above Aha Datum's own. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme.	يعرض شريط عنوان بسيطاً لأزرار النافذة فوق شريط Aha Datum نفسه. لا يرسم GNOME أشرطة العناوين للتطبيقات، لذا لا يتبع هذا الشريط سمته.
 
 # ArtCraft feature naming
 	Additional Tools	أدوات إضافية

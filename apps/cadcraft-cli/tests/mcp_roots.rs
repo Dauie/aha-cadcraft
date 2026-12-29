@@ -256,7 +256,8 @@ fn plotter_settings_outside_the_roots_are_refused() {
             ("execute", json!({"command": "plottermanager", "params": {"action": "load", "text": text, "name": "Leaked Copy"}})),
             ("execute", json!({"command": "plottermanager", "params": {"action": "delete", "name": "Office"}})),
         ],
-        &[("CADCRAFT_CONFIG_DIR", &s(&config))],
+        // Headless Aha Datum reads only the profile chosen with its own variable.
+        &[("AHA_DATUM_CONFIG_DIR", &s(&config))],
     );
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     refused(&t[0], "outside the read root (or the write root)");
@@ -270,6 +271,19 @@ fn plotter_settings_outside_the_roots_are_refused() {
     let names: Vec<String> = std::fs::read_dir(&settings).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(names, ["Office.plotter.json"], "nothing was created or deleted in the settings folder");
     assert!(!settings.join("Office.plotter.json.cadcraft-tmp").exists());
+}
+
+#[test]
+fn upstream_settings_variable_is_ignored() {
+    let legacy = fresh_dir("legacy-profile");
+    let (out, tools) = run_env(
+        &["--headless"],
+        &[("execute", json!({"command": "plottermanager", "params": {"action": "new", "name": "Unexpected", "output": "pdf"}}))],
+        &[("CADCRAFT_CONFIG_DIR", &s(&legacy)), ("AHA_DATUM_CONFIG_DIR", "")],
+    );
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    refused(&tools[0], "there is no settings folder for plotter configurations");
+    assert!(!legacy.join("plotters").exists());
 }
 
 /// With no roots nothing changes: files anywhere can be reached.

@@ -8,15 +8,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-/// CADCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png")),
-    accent: Some([0x3e, 0xa6, 0xe8]),
-    ..craft_update::suite::CADCRAFT
-};
-
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
 pub mod aliasdlg;
@@ -30,6 +21,7 @@ pub mod canvas;
 pub mod capture;
 pub mod chrome;
 pub mod clipboard;
+pub mod browser_save;
 pub mod closing;
 pub mod cmdline;
 pub mod context_menu;
@@ -65,6 +57,7 @@ pub mod grip_dyn;
 pub mod i18n;
 pub mod icons;
 pub mod keys;
+pub mod keystrokes;
 pub mod layers;
 pub mod layout_mode;
 pub mod managers;
@@ -381,6 +374,8 @@ pub struct CadApp {
     /// Admitted `ui.screenshot` requests, including completed-but-undrained ones.
     pub(crate) shots: capture::Shots,
     pub synthetic: Vec<egui::Event>,
+    /// Hands the keys of a slow frame over in steps, so that fast typing loses none.
+    pub(crate) keystrokes: keystrokes::Keystrokes,
     /// Paste commands waiting for the system clipboard ([`clipboard::defer`]).
     pub(crate) paste: clipboard::Paste,
     /// Keys, text and clipboard events a floating panel's own OS window left over, with the
@@ -407,6 +402,10 @@ pub struct CadApp {
     pub framework_dialogs: craft_ui::dialog::DialogHost,
     /// One synthetic batch has been put into `RawInput` and is waiting for a real `App::ui` call.
     pub(crate) synthetic_injected: bool,
+    /// The exact suffix this hook appended, including events forwarded from a floating panel.
+    raw_injected: Option<(usize, Vec<egui::Event>)>,
+    /// The modifier restoration this hook prepended, separate from the injected suffix.
+    raw_modifier_restore: Option<egui::Modifiers>,
     /// The agent folders in force while input an agent queued (`ui.click`, `ui.key`, `ui.text`…)
     /// waits for the frames that handle it, or a LISP routine it started runs on in later slices,
     /// so what they do is held to them as the request itself was ([`CadApp::guarded_ui`]).
@@ -469,9 +468,7 @@ pub struct CadApp {
     pub wblock: wblock::State,
     /// A file dialog shown with [`Services::start_pick`]: its answer, and what to do with it.
     pending_pick: Option<PendingPick>,
-    /// The startup update check and its prompt (desktop; [`updates_ui`]).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub updates_rt: updates_ui::Runtime,
+    browser_save: browser_save::BrowserSave,
     /// The Attribute Definition dialog ([`attdefdlg`]).
     pub attdef: attdefdlg::State,
 }
@@ -547,6 +544,7 @@ impl CadApp {
             capture_identity_epoch: 0,
             shots: capture::Shots::default(),
             synthetic: Vec::new(),
+            keystrokes: Default::default(),
             paste: clipboard::Paste::default(),
             forwarded: Vec::new(),
             forwarded_modifiers: None,
@@ -558,6 +556,8 @@ impl CadApp {
             framework_host: framework::host(),
             framework_dialogs: craft_ui::dialog::DialogHost::default(),
             synthetic_injected: false,
+            raw_injected: None,
+            raw_modifier_restore: None,
             agent_input_roots: None,
             ui_frames: 0,
             #[cfg(not(target_arch = "wasm32"))]
@@ -588,9 +588,8 @@ impl CadApp {
             attedit: attedit::State::default(),
             bedit: bedit::State::default(),
             wblock: wblock::State::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            updates_rt: updates_ui::Runtime::default(),
             pending_pick: None,
+            browser_save: browser_save::BrowserSave::default(),
             attdef: attdefdlg::State::default(),
         }
     }
@@ -753,6 +752,9 @@ impl CadApp {
 
     /// Run a command programmatically (or a UI command).
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        if self.browser_save_pending() && matches!(id, "close" | "closeall" | "revert") {
+            return Err("Answer the Save dialog first.".into());
+        }
         if self.file_providers.busy() && matches!(id, "close" | "closeall" | "revert") {
             return Err("finish or cancel the pending file provider operation before closing or reverting".into());
         }
@@ -1202,7 +1204,7 @@ impl CadApp {
     pub fn open_size_error(name: &str, len: u64) -> Option<String> {
         (len > Self::MAX_OPEN_BYTES).then(|| {
             format!(
-                "Open: {name} is {:.1} MB, larger than the {} MB CADCraft opens in the browser",
+                "Open: {name} is {:.1} MB, larger than the {} MB Aha Datum opens in the browser",
                 len as f64 / 1048576.0,
                 Self::MAX_OPEN_BYTES >> 20
             )
@@ -1321,8 +1323,6 @@ impl CadApp {
         }
         // Time-based and idempotent by its own deadline; keeps autosave alive while hidden.
         self.autosave_tick(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
-        updates_ui::tick(self, ctx);
         if !self.synthetic.is_empty() || self.synthetic_injected {
             request_paint_while_hidden(ctx);
         }
@@ -1364,9 +1364,30 @@ impl CadApp {
     /// the buffer is never injected again; the next batch waits for a real `ui` pass to consume
     /// the previous one.
     pub fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // A hidden tick can return the hook-mutated buffer without running a pass. Take our
+        // events out at their recorded positions so the shared pacer only sees host input.
+        let mut replay = Vec::new();
+        if let Some((at, events)) = self.raw_injected.take() {
+            let range = at..at.saturating_add(events.len());
+            if raw.events.get(range.clone()) == Some(events.as_slice()) {
+                replay.extend(raw.events.drain(range));
+            }
+        }
+        let restored = self.raw_modifier_restore.take().filter(|modifiers| {
+            raw.events.first() == Some(&egui::Event::ModifiersChanged(*modifiers))
+        });
+        if restored.is_some() {
+            raw.events.remove(0);
+        }
+        if raw.events.iter().any(|event| matches!(event, egui::Event::Copy | egui::Event::Cut | egui::Event::Paste(_))) {
+            // Browser Copy/Cut write during the clipboard callback. Paste ownership in the
+            // web shell also belongs to this frame. Neither may wait behind a typing step.
+            self.keystrokes.hand_over_clipboard(ctx, raw);
+        } else {
+            self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
+        }
         capture::note_raw_geometry(self, ctx, raw);
-        // The forwarded window's modifiers hold for the frame its keys go in (Shift+Copy is
-        // COPYBASE); the next frame puts the main window's back, before its own changes.
+
         if !self.forwarded.is_empty() {
             // A modifier the main window changed meanwhile is the one to put back.
             if let Some(own) = raw.events.iter().rev().find_map(|event| match event {
@@ -1375,13 +1396,31 @@ impl CadApp {
             }) {
                 self.restore_modifiers = Some(own);
             }
+        }
+        // Forwarded modifiers still belong to their pending events. Restore the main window's
+        // modifiers on the next frame that could use them, not on the next hidden hook.
+        let restore = restored.or_else(|| {
+            if self.forwarded.is_empty() && replay.is_empty() { self.restore_modifiers.take() } else { None }
+        });
+        if let Some(modifiers) = restore {
+            raw.events.insert(0, egui::Event::ModifiersChanged(modifiers));
+            self.raw_modifier_restore = Some(modifiers);
+        }
+        let at = raw.events.len();
+        raw.events.extend(replay);
+        if !self.forwarded.is_empty() {
             if let Some(modifiers) = self.forwarded_modifiers.take() {
                 raw.events.push(egui::Event::ModifiersChanged(modifiers));
             }
             raw.events.append(&mut self.forwarded);
-        } else if let Some(modifiers) = self.restore_modifiers.take() {
-            raw.events.insert(0, egui::Event::ModifiersChanged(modifiers));
         }
+        self.inject_synthetic_batch(raw);
+        if raw.events.len() > at {
+            self.raw_injected = Some((at, raw.events[at..].to_vec()));
+        }
+    }
+
+    fn inject_synthetic_batch(&mut self, raw: &mut egui::RawInput) {
         if self.synthetic_injected || self.synthetic.is_empty() {
             return;
         }
@@ -1424,6 +1463,8 @@ impl CadApp {
         if first_pass {
             // The batch reached an actual Ui callback; a discarded pass still consumed it.
             self.synthetic_injected = false;
+            self.raw_injected = None;
+            self.raw_modifier_restore = None;
         }
         // `will_rerun` is false on the settled (final) pass of a frame, whether the frame is
         // single-pass or the second pass after a layout discard; a pass that will run again is skipped.
@@ -1545,8 +1586,6 @@ impl CadApp {
                 ui.ctx().memory_mut(|m| m.request_focus(framework::drawing_id()));
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        updates_ui::show(self, ui.ctx());
         dialogs::show(self, ui.ctx());
         palettes::patterns::prompt_picker(self, ui.ctx());
         closing::prompt(self, ui.ctx());
@@ -1865,6 +1904,60 @@ mod tests {
         let mut third = egui::RawInput::default();
         a.raw_input_hook(&ctx, &mut third);
         assert!(third.events.iter().any(|event| matches!(event, egui::Event::Key { key: egui::Key::B, .. })));
+    }
+
+    #[test]
+    fn retained_hidden_input_keeps_forwarded_and_synthetic_events_out_of_the_pacer() {
+        use egui::{Event, Key, Modifiers, RawInput, ViewportId};
+
+        let mut a = app();
+        let ctx = egui::Context::default();
+        crate::framework::install_headless(&ctx);
+        let forwarded = Event::Text("panel input".into());
+        let key = |pressed| Event::Key { key: Key::Tab, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        a.forward_native_input(&ctx, vec![forwarded.clone()], Some(Modifiers::SHIFT));
+        a.synthetic.extend([key(true), key(false)]);
+        let hidden = || {
+            let mut raw = RawInput::default();
+            raw.viewports.entry(ViewportId::ROOT).or_default().minimized = Some(true);
+            raw
+        };
+        let old_host = Event::PointerMoved(egui::pos2(30.0, 50.0));
+        let mut retained = hidden();
+        retained.events.push(old_host.clone());
+        a.raw_input_hook(&ctx, &mut retained);
+        let first = vec![old_host, Event::ModifiersChanged(Modifiers::SHIFT), forwarded, key(true), key(false)];
+        assert_eq!(retained.events, first);
+        let _ = ctx.run_logic(&retained, |ctx| a.logic(ctx));
+
+        // The host prepends the previous hook's buffer to newly gathered input, not an empty raw.
+        let mut new_input = hidden();
+        let new_host = Event::Text("new host input".into());
+        new_input.events.push(new_host.clone());
+        retained.append(new_input);
+        a.raw_input_hook(&ctx, &mut retained);
+        assert_eq!(retained.events, first, "the injected suffix still belongs to the first real pass");
+        assert!(a.synthetic_injected);
+        assert_eq!(a.restore_modifiers, Some(Modifiers::NONE), "do not restore ahead of retained forwarded keys");
+        let _ = ctx.run_logic(&retained, |ctx| a.logic(ctx));
+
+        let mut shown = RawInput::default();
+        shown.viewports.entry(ViewportId::ROOT).or_default().minimized = Some(false);
+        retained.append(shown);
+        a.raw_input_hook(&ctx, &mut retained);
+        assert_eq!(retained.events, first);
+        let mut out = ctx.run_ui(retained, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+        });
+        out.textures_delta.clear();
+        assert!(!a.synthetic_injected);
+
+        // A real pass acknowledged the suffix: nothing is re-injected, and the host gets both
+        // its modifier restore and the text collected while that first pass was pending.
+        let mut next = RawInput::default();
+        a.raw_input_hook(&ctx, &mut next);
+        assert_eq!(next.events, [Event::ModifiersChanged(Modifiers::NONE), new_host]);
     }
 
     /// Input an agent queues in the window (`ui.text`, `ui.key`, `ui.click`) is handled frames later,

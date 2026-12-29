@@ -92,7 +92,7 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
 /// user's home; on Windows the local app-data directory. The file itself is created with
 /// owner-only permissions regardless.
 pub fn token_path(port: u16) -> io::Result<PathBuf> {
-    Ok(private_dir()?.join(format!("cadcraft-control-{port}.token")))
+    Ok(private_dir()?.join(format!("aha-datum-control-{port}.token")))
 }
 
 /// Choose the Unix runtime directory, home cache, or temporary directory for an owner-only token file.

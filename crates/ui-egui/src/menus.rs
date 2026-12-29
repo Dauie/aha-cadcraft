@@ -131,9 +131,9 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.dialog.parameters", "Parameters Manager", &["Window", "Parameters Manager"], None),
     ("ui.dialog.dsettings", "Drafting Settings...", &[], None),
     #[cfg(not(target_arch = "wasm32"))]
-    ("ui.updates.check", "Check for Updates…", &["Help", "Check for Updates…"], None),
-    ("ui.dialog.about", "About CADCraft", &["Help", "About CADCraft"], None),
-    ("ui.dialog.commands", "Command Reference", &["Help", "CADCraft Help"], Some("F1")),
+    ("ui.updates.check", "Updates via Aha Store", &["Help", "Updates via Aha Store"], None),
+    ("ui.dialog.about", "About Aha Datum", &["Help", "About Aha Datum"], None),
+    ("ui.dialog.commands", "Command Reference", &["Help", "Aha Datum Help"], Some("F1")),
     ("ui.toggle.history", "Command History", &["Window", "Command History"], Some("F2")),
     ("ui.cmdline.lines", "Command Line History Lines", &[], None),
     ("ui.cmdline.clear", "Clear Command History", &[], None),
@@ -142,7 +142,7 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.shortcuts", "Keyboard Shortcuts...", &["Tools", "Customize", "Keyboard Shortcuts..."], None),
     ("ui.language", "Language", &[], None),
     ("ui.noop", "", &[], None),
-    ("ui.quit", "Quit CADCraft", &[], Some("Cmd+Q")),
+    ("ui.quit", "Quit Aha Datum", &[], Some("Cmd+Q")),
 ];
 
 pub fn is_ui_command(id: &str) -> bool {
@@ -205,12 +205,16 @@ fn route_ui_subsystems(app: &mut CadApp, id: &str, params: &Value) -> Option<Res
     None
 }
 
+fn recent_index(id: &str) -> Option<usize> {
+    id.strip_prefix(RECENT_ITEM)?.parse().ok()
+}
+
 fn run_recent_file_command(app: &mut CadApp, id: &str) -> Option<Result<Value, String>> {
     if id == RECENT_CLEAR {
         app.ui.recent_files.clear();
         return Some(Ok(Value::Null));
     }
-    if let Some(i) = id.strip_prefix(RECENT_ITEM).and_then(|n| n.parse::<usize>().ok()) {
+    if let Some(i) = recent_index(id) {
         let Some(path) = app.ui.recent_files.get(i).cloned() else { return Some(Err(format!("no recent file {i}"))) };
         app.open_path(std::path::Path::new(&path));
         return Some(Ok(Value::Null));
@@ -368,11 +372,11 @@ fn run_ui_toggle_command(app: &mut CadApp, id: &str, params: &Value) -> Option<R
 const NO_BANGLA_FONT: &str = if cfg!(target_arch = "wasm32") {
     "The web version has no Bangla font, so the interface stays in English. Use the desktop app for Bangla."
 } else if cfg!(windows) {
-    "No Bangla font is installed, so the interface stays in English. Install one (Nirmala UI or Vrinda) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Nirmala UI or Vrinda) and restart Aha Datum to use Bangla."
 } else if cfg!(target_os = "macos") {
-    "No Bangla font is installed, so the interface stays in English. Install one (Kohinoor Bangla or Bangla MN) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Kohinoor Bangla or Bangla MN) and restart Aha Datum to use Bangla."
 } else {
-    "No Bangla font is installed, so the interface stays in English. Install one (Noto Sans Bengali or Lohit Bengali) and restart CADCraft to use Bangla."
+    "No Bangla font is installed, so the interface stays in English. Install one (Noto Sans Bengali or Lohit Bengali) and restart Aha Datum to use Bangla."
 };
 
 fn run_language_command(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
@@ -429,11 +433,14 @@ fn user_qsave(app: &mut CadApp) -> Option<Result<Value, String>> {
     if app.file_providers.enabled() {
         return Some(crate::file_provider_app::save(app, false));
     }
-    if app.session.state().is_ok_and(|s| s.path.is_none()) {
-        return run_ui_command(app, "ui.saveas", &Value::Null);
-    }
     if app.hold_lossy_save() {
         return Some(Ok(Value::Null));
+    }
+    if let Some(result) = app.begin_browser_save(None) {
+        return Some(result);
+    }
+    if app.session.state().is_ok_and(|s| s.path.is_none()) {
+        return run_ui_command(app, "ui.saveas", &Value::Null);
     }
     let path = app.session.state().ok().and_then(|s| s.path.clone())?;
     app.hold_changed_save(&path, crate::save_changed::Save::Qsave).then_some(Ok(Value::Null))
@@ -456,6 +463,15 @@ fn run_settings_and_close_command(app: &mut CadApp, id: &str, params: &Value) ->
 }
 
 fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
+    if app.browser_save_pending()
+        && (matches!(id, "ui.newtemplate" | "ui.open")
+            || matches!(cadcraft_engine::cmd::resolve_alias(id.trim_start_matches(['_', '.'])).as_str(), "new" | "open")
+            || recent_index(id).is_some())
+    {
+        let message = "Answer the Save dialog first.";
+        app.set_status(message);
+        return Some(Err(message.into()));
+    }
     if let Some(result) = route_ui_subsystems(app, id, params) {
         return Some(result);
     }
@@ -528,6 +544,9 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
                 Ok(format) => format,
                 Err(e) => return Some(Err(e)),
             };
+            if let Some(result) = app.begin_browser_save(Some(format)) {
+                return Some(result);
+            }
             let name = format.suggested_name(title.as_deref());
             // Bound to this drawing: the answer saves it, not whichever drawing is active then.
             app.pick_then(Pick::Save(name), |app, p| {
@@ -541,6 +560,7 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
             .unwrap_or(Ok(Value::Null))
         }
         "qsave" if no_path => return user_qsave(app),
+        "save" if no_path && app.browser_save.submit.is_some() => return user_qsave(app),
         // EXPORTPDF from the menu or typed: ask where to save the PDF (PLOT and PRINT open the Plot
         // dialog, `managers::route`). JSON calls (scripts, control channel, MCP) always carry
         // params, never get here and never open a dialog.
@@ -621,8 +641,7 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
         }
         #[cfg(not(target_arch = "wasm32"))]
         "ui.updates.check" => {
-            crate::updates_ui::check_now(app);
-            Ok(Value::Null)
+            Err(crate::updates_ui::STORE_ONLY.to_owned())
         }
         "ui.dialog.close" => {
             app.ui.dialog = None;

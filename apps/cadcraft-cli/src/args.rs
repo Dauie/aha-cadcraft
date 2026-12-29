@@ -65,9 +65,16 @@ fn convert_long_about() -> &'static str {
     })
 }
 
-/// cadcraft-cli: headless CADCraft
+/// This build's command, from build.rs: never from the file name or the environment at run time.
+const COMMAND: &str = env!("AHA_CLI_COMMAND");
+
+/// A Nightly build reports its exact feed version; a stable one the engine's version line.
+fn edition_version() -> &'static str {
+    if env!("AHA_CLI_CHANNEL") == "nightly" { env!("AHA_CLI_VERSION") } else { cadcraft_engine::build_version() }
+}
+
 #[derive(Parser)]
-#[command(name = "cadcraft-cli", version = cadcraft_engine::build_version(), propagate_version = true, arg_required_else_help = true)]
+#[command(name = COMMAND, about = concat!(env!("AHA_CLI_DISPLAY"), " without a window"), version = edition_version(), propagate_version = true, arg_required_else_help = true)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Command,
@@ -116,18 +123,15 @@ pub(crate) struct ConvertArgs {
     pub(crate) settings: Settings,
 }
 
-/// The settings the desktop app reads from its environment, for the subcommands that draw or run
-/// commands. A variable is the flag's fallback; an empty one counts as unset, except
-/// `CADCRAFT_CONFIG_DIR`.
+/// The settings of the desktop app, for the subcommands that draw or run commands. The font flags
+/// fall back to a variable, and an empty one counts as unset. The folder has none: the
+/// tool refuses `CADCRAFT_CONFIG_DIR`.
 #[derive(Args)]
 #[command(next_help_heading = "Settings")]
 pub(crate) struct Settings {
-    /// The settings folder; plotter configurations are in its `plotters` folder (default: the
-    /// platform's settings folder). An empty value means no settings folder
-    // Not RFC-0012 rule 1.7's "an empty variable counts as unset": an empty value is the
-    // documented way to run with no settings folder (isolated runs, tests), and it predates the
-    // CLI port. Keep it out of any blanket treatment of empty variables.
-    #[arg(long, value_name = "DIR", env = "CADCRAFT_CONFIG_DIR", value_parser = OsStringValueParser::new().map(PathBuf::from))]
+    /// The settings folder; plotter configurations are in its `plotters` folder (default: no
+    /// settings folder). An empty value means the same
+    #[arg(long, value_name = "DIR", value_parser = OsStringValueParser::new().map(PathBuf::from))]
     pub(crate) config_dir: Option<PathBuf>,
     /// The font that replaces a missing one (FONTALT)
     #[arg(long, value_name = "FONT", env = "CADCRAFT_FONTALT")]
@@ -142,18 +146,18 @@ impl Settings {
     /// `--config-dir` is no settings folder.
     pub(crate) fn apply(&self) {
         cadcraft_engine::settings_dir::set(self.settings_dir());
+        self.apply_fonts();
+    }
+
+    pub(crate) fn apply_fonts(&self) {
         cadcraft_engine::fonts::ttf::set_font_alt(self.fontalt.as_deref().unwrap_or(""));
         cadcraft_engine::fonts::ttf::set_fallback_fonts(self.fontfallback.as_deref().unwrap_or(""));
     }
 
-    /// The settings folder: `--config-dir`, else the platform's; `None` when the flag is empty or
-    /// blank.
-    fn settings_dir(&self) -> Option<PathBuf> {
-        match &self.config_dir {
-            Some(dir) if dir.to_str().is_some_and(|d| d.trim().is_empty()) => None,
-            Some(dir) => Some(dir.clone()),
-            None => cadcraft_engine::settings_dir::platform(|k| std::env::var_os(k)),
-        }
+    /// The settings folder `--config-dir` names; `None` without the flag, or when it is empty or
+    /// blank. Never the platform's: that is the folder of an installed CADCraft.
+    pub(crate) fn settings_dir(&self) -> Option<PathBuf> {
+        self.config_dir.clone().filter(|dir| !dir.to_str().is_some_and(|d| d.trim().is_empty()))
     }
 }
 
@@ -299,21 +303,17 @@ pub(crate) struct CommandsArgs {
     pub(crate) compact: bool,
 }
 
-/// Run the MCP server on stdio: the open CADCraft window while ArtCraft Launcher › Settings › AI
-/// agents lets agents use it, otherwise a headless drawing session
+/// Run the MCP server on stdio: a headless drawing session, or an explicitly selected Aha Datum window
 #[derive(Args)]
+#[command(after_help = "AHA_DATUM_CONFIG_DIR selects the headless settings folder (empty: no settings).\nIf unset, use the existing Aha Datum profile for this build's channel.")]
 pub(crate) struct McpArgs {
-    /// Deprecated: plain `mcp` finds the open window by itself while the ArtCraft Launcher lets
-    /// agents use CADCraft. Bridges to the app's --control port (e.g. 127.0.0.1:7979); goes in a
-    /// later release
+    /// Bridge to an Aha Datum window opened with --control (e.g. 127.0.0.1:7979)
     #[arg(long, value_name = "HOST:PORT", value_parser = connect_addr)]
     pub(crate) connect: Option<String>,
-    /// Never the open window: a headless drawing session, also while the ArtCraft Launcher lets
-    /// agents use CADCraft
+    /// Use a headless drawing session (also the default)
     #[arg(long, conflicts_with = "connect")]
     pub(crate) headless: bool,
-    /// While agents may use CADCraft but it is closed: `launch` (open it and wait), `headless`
-    /// (work without a window) or `error`. Default: Options › AI Agents › When CADCraft is closed
+    /// Accepted for script compatibility; without an explicit connection Aha Datum works headless
     #[arg(long, value_name = "CHOICE", value_parser = when_closed, conflicts_with_all = ["connect", "headless"])]
     pub(crate) when_closed: Option<WhenAppClosed>,
     /// Reach the app at the first call instead of at startup, so the server can start before the
@@ -707,21 +707,20 @@ pub(crate) fn parse(args: &[OsString]) -> Result<Cli, clap::Error> {
     parse_with(command(|k| std::env::var_os(k)), args)
 }
 
-/// The command line. An empty or blank variable counts as unset, except `CADCRAFT_CONFIG_DIR`:
-/// empty means no settings folder. `var` looks a variable up.
+/// The command line. An empty or blank variable counts as unset. `var` looks a variable up.
 fn command(var: impl Fn(&OsStr) -> Option<OsString> + Copy) -> clap::Command {
-    let blank = move |a: clap::Arg| if a.get_id() == "config_dir" { a } else { blank_env_is_unset(a, var) };
+    let blank = move |a: clap::Arg| blank_env_is_unset(a, var);
     Cli::command().mut_args(blank).mut_subcommands(|s| s.mut_args(blank))
 }
 
 /// [`parse`] with `cmd` from [`command`]; a bad value from a variable is a usage error naming the
 /// variable.
 fn parse_with(mut cmd: clap::Command, args: &[OsString]) -> Result<Cli, clap::Error> {
-    let argv = std::iter::once(OsString::from("cadcraft-cli")).chain(args.iter().cloned());
+    let argv = std::iter::once(OsString::from(COMMAND)).chain(args.iter().cloned());
     let matches = match cmd.try_get_matches_from_mut(argv) {
         // `use_stderr`: a real error, not the help `-h` asked for (a retry would make it `--help`).
         Err(e) if e.use_stderr() && args.iter().take_while(|a| *a != "--").any(|a| *a == "--help" || *a == "-h") => {
-            let help = [OsString::from("cadcraft-cli"), args.first().cloned().unwrap_or_default(), OsString::from("--help")];
+            let help = [OsString::from(COMMAND), args.first().cloned().unwrap_or_default(), OsString::from("--help")];
             return Err(cmd.try_get_matches_from_mut(help).err().unwrap_or(e));
         }
         matches => matches.map_err(|e| name_env_vars(e, &cmd, args))?,
@@ -1019,18 +1018,20 @@ mod tests {
         }
         let Command::Convert(c) = parse_args(&["convert", "a.dxf", "b.png", "--config-dir", "/p"]).unwrap().command else { panic!("not convert") };
         assert_eq!(c.settings.settings_dir(), Some(PathBuf::from("/p")));
+        let Command::Run(r) = parse_args(&["run", "--sample"]).unwrap().command else { panic!("not run") };
+        assert_eq!(r.settings.settings_dir(), None, "never the folder of an installed CADCraft");
         assert!(parse_args(&["sample", "bracket", "b.dxf", "--fontalt", "x"]).is_ok());
         assert!(parse_args(&["mcp", "--config-dir", "/p"]).is_ok());
         assert!(parse_args(&["info", "a.dxf", "--config-dir", "/p"]).is_err());
     }
 
     #[test]
-    fn blank_variables_count_as_unset_except_the_config_dir() {
+    fn blank_variables_count_as_unset_and_the_config_dir_has_none() {
         let cmd = command(|_| Some("".into()));
         for sub in cmd.get_subcommands().filter(|s| s.get_arguments().any(|a| a.get_id() == "fontalt")) {
             let env = |id: &str| sub.get_arguments().find(|a| a.get_id() == id).and_then(|a| a.get_env());
             assert_eq!((env("fontalt"), env("fontfallback")), (None, None), "{}", sub.get_name());
-            assert_eq!(env("config_dir"), Some(OsStr::new("CADCRAFT_CONFIG_DIR")), "{}", sub.get_name());
+            assert_eq!(env("config_dir"), None, "{}", sub.get_name());
         }
     }
 

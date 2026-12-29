@@ -51,7 +51,8 @@ impl Server {
             .arg("mcp")
             .args(args)
             .current_dir(cwd)
-            .env("CADCRAFT_CONFIG_DIR", config)
+            // Keep the same fixture, selected through Aha Datum's headless profile variable.
+            .env("AHA_DATUM_CONFIG_DIR", config)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

@@ -9,7 +9,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use cadcraft_engine::doc::{Common, Drawing, EntityKind, Space, Text, TextStyle};
-use cadcraft_fonts::BUILTIN_FONT;
+use cadcraft_fonts::{BUILTIN_FONT, BUILTIN_FONT_SHOWN};
 use cadcraft_fonts::ttf::FontEntry;
 use egui::{RichText, vec2};
 use serde_json::{Value, json};
@@ -833,7 +833,7 @@ fn font_group(ui: &mut egui::Ui, st: &mut State, v: &mut TextStyle, fonts: &[Fon
         let font_label = ui.label(crate::tl!("Font Name"));
         let shown = match &face {
             Some(f) => f.family.clone(),
-            None if is_builtin(&v.font) => BUILTIN_FONT.to_string(),
+            None if is_builtin(&v.font) => BUILTIN_FONT_SHOWN.to_string(),
             // An SHX font (or another the renderer finds outside the catalog) is drawn as named.
             None if cadcraft_fonts::ttf::available(&v.font) => v.font.clone(),
             None => crate::tf!("{font} (not installed)", font = v.font),
@@ -847,8 +847,8 @@ fn font_group(ui: &mut egui::Ui, st: &mut State, v: &mut TextStyle, fonts: &[Fon
                     .accessible_name(crate::tl!("Search fonts"));
                 let filter = st.font_filter.trim().to_lowercase();
                 egui::ScrollArea::vertical().id_salt("textstyle_font_list").max_height(280.0).show(ui, |ui| {
-                    if (filter.is_empty() || BUILTIN_FONT.to_lowercase().contains(&filter))
-                        && ui.selectable_label(is_builtin(&v.font), BUILTIN_FONT).clicked()
+                    if (filter.is_empty() || BUILTIN_FONT_SHOWN.to_lowercase().contains(&filter))
+                        && ui.selectable_label(is_builtin(&v.font), BUILTIN_FONT_SHOWN).clicked()
                     {
                         v.font = BUILTIN_FONT.to_string();
                         ui.close();
@@ -932,7 +932,7 @@ fn size_group(ui: &mut egui::Ui, d: &Drawing, v: &mut TextStyle, doc_uid: u64, n
     heading(ui, crate::tl!("Size"));
     ui.checkbox(&mut v.annotative, crate::tl!("Annotative"));
     ui.add_enabled(false, egui::Checkbox::new(&mut false, crate::tl!("Match text orientation to layout")))
-        .on_disabled_hover_text(crate::tl!("Not available yet: CADCraft doesn't keep this setting."));
+        .on_disabled_hover_text(crate::tl!("Not available yet: Aha Datum doesn't keep this setting."));
     let (lu, lp) = (d.header.i64("LUNITS", 2), d.header.i64("LUPREC", 4));
     ui.horizontal(|ui| {
         let label = ui.label(if v.annotative { crate::tl!("Paper Text Height") } else { crate::tl!("Height") });

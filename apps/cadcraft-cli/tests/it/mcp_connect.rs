@@ -14,9 +14,8 @@ fn mcp(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cadcraft-cli"))
         .arg("mcp")
         .args(args)
-        // No settings folder: plain `mcp` can't find a window and serves headless, whatever the
-        // ArtCraft Launcher's switch says on this computer.
-        .env("CADCRAFT_CONFIG_DIR", "")
+        // Do not read settings from the default Aha Datum profile in this headless fixture.
+        .env("AHA_DATUM_CONFIG_DIR", "")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -91,7 +90,7 @@ fn connect_with_address_routes_to_that_endpoint() {
     assert_eq!(req["method"], "ui.inspect");
     let r = replies(&out);
     let instructions = r.iter().find(|v| v["id"] == 1).and_then(|v| v["result"]["instructions"].as_str()).unwrap_or_default();
-    assert!(instructions.contains(&format!("connected to CADCraft at {addr}")), "{instructions}");
+    assert!(instructions.contains(&format!("connected to Aha Datum at {addr}")), "{instructions}");
     let text = r.iter().find(|v| v["id"] == 2).and_then(|v| v["result"]["content"][0]["text"].as_str()).unwrap_or_default();
     assert!(text.contains("loopback"), "{r:?}");
     // Still served for one release, with the way forward on stderr.

@@ -37,6 +37,8 @@ pub use craft_fonts::{SERVED_FONTS, ServedFace};
 
 /// Name of the built-in font.
 pub const BUILTIN_FONT: &str = "CADCraft Stroke";
+/// The same font as people see it. Drawings keep [`BUILTIN_FONT`], so that they open alike here and in CADCraft.
+pub const BUILTIN_FONT_SHOWN: &str = "Aha Datum Stroke";
 
 /// Whether a style font name denotes an SHX font. An extensionless installed outline font keeps
 /// its outline behavior; an unrecognized bare name is treated as an SHX name without `.shx`.

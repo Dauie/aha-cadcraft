@@ -147,13 +147,12 @@ fn subcommand_help_requests() {
                 Empty,
             ),
             case("commands --help", &["commands", "--help"], 0, Line("Print the command catalog as JSON"), Empty),
+            // Aha Datum supports explicit connections and does not inherit the original launcher's consent.
             case(
                 "mcp --help",
                 &["mcp", "--help"],
                 0,
-                Line(
-                    "Run the MCP server on stdio: the open CADCraft window while ArtCraft Launcher › Settings › AI agents lets agents use it, otherwise a headless drawing session",
-                ),
+                Line("Run the MCP server on stdio: a headless drawing session, or an explicitly selected Aha Datum window"),
                 Empty,
             ),
             case(
